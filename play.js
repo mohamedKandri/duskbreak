@@ -95,6 +95,14 @@ server.on('upgrade', (req, socket) => {
 });
 setInterval(() => { for (const p of seats) if (p && Date.now() - p.heard > LOST_AFTER) { p.link.close(); leave(p); } }, 500);
 
+// The computer may change network while playing: keep the link in the game up to date.
+let known = '';
+setInterval(() => {
+  const links = addresses(), now = JSON.stringify(links); if (now === known) return;
+  if (known) console.log(`\nNetwork changed. Phones now use: ${(links[0] || { url: 'no network found' }).url}`);
+  known = now; tellGame({ t: 'hello', links });
+}, 2000);
+
 let tries = 0;
 server.on('error', e => { if (e.code === 'EADDRINUSE' && ++tries < 10) return server.listen(++port); console.error(e.message); process.exit(1); });
 server.on('listening', () => {
