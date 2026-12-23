@@ -51,7 +51,7 @@
     function leave(p) { const i = seats.indexOf(p); if (i < 0) return; seats[i] = null; if (p.line) p.line.close(); game({ t: 'left', seat: i }); tellSeats(); }
     function phoneSays(p, d, viaDirect) {
       p.heard = now(); p.viaDirect = viaDirect; const i = seats.indexOf(p), t = d.t; if (i < 0 || typeof t !== 'string') return;
-      if (/^b\d{1,3}$/.test(t)) { if (!(d.n > p.n)) return; p.n = d.n; game({ t: 'pad', seat: i, mask: +t.slice(1) & 1023 }); }      // an older press arriving late is ignored
+      if (/^b\d{1,4}$/.test(t) && +t.slice(1) < 2048) { if (!(d.n > p.n)) return; p.n = d.n; game({ t: 'pad', seat: i, mask: +t.slice(1) }); }      // an older press arriving late is ignored
       else if (/^p\d{1,16}$/.test(t)) to(p, 'q' + t.slice(1));
       else if (t === 'menu') game({ t: 'menu', seat: i });
       else if (t === 'side') { [0, 1].forEach(q => game({ t: 'pad', seat: q, mask: 0 })); seats.reverse(); tellSeats(); }

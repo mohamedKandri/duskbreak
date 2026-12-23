@@ -1,6 +1,6 @@
 /* Phones as controllers. play.js adds this to the game page; without it the game works as before. */
 (() => {
-  const ACTIONS = ['left', 'right', 'up', 'down', 'light', 'heavy', 'dash', 'special', 'in', 'out'];      // in and out: the stick pushed up and down
+  const ACTIONS = ['left', 'right', 'up', 'down', 'light', 'heavy', 'dash', 'special', 'in', 'out', 'rage'];      // in and out: the stick pushed up and down. rage: transform, 3D game only
   const MENU_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', light: 'Enter', heavy: 'Escape', in: 'ArrowUp', out: 'ArrowDown' };
   const DEEP = typeof stickStep === 'function';                     // the 3D game: the stick moves in depth. In the 2D game it jumps and blocks
   const together = () => ui.top && ui.top.id === 'select' && game.nextMode === '2p';
@@ -44,11 +44,11 @@
   /* ---------- What phones are told: fighter, energy, menu or fight, and when to buzz ---------- */
   setInterval(() => phones.seats.forEach((on, i) => {
     if (!on) return; const own = together() && pick.both, f = own ? pick.show[i] : game.fighters[i], known = own || plays(i), fight = plays(i) && !ui.top;
-    const msg = { deep: DEEP, choose: own, ready: own && pick.ready[i], name: known ? f.cfg.name : '', color: known ? lookOf(f).main : '', full: fight && f.energy >= CONFIG.energy.max, menu: !!ui.top, idle: !ui.top && !plays(i) }, key = JSON.stringify(msg);
+    const msg = { deep: DEEP, choose: own, ready: own && pick.ready[i], name: known ? f.cfg.name : '', color: known ? lookOf(f).main : '', full: fight && f.energy >= CONFIG.energy.max, rage: DEEP && fight && !f.form && f.rage >= CONFIG.rage.max, menu: !!ui.top, idle: !ui.top && !plays(i) }, key = JSON.stringify(msg);
     if (key !== phones.sent[i]) { phones.sent[i] = key; tell(i, msg); }
   }), 100);
   const quiet = emit;
-  emit = (name, f, d) => { quiet(name, f, d); if (name === 'hit' && !game.demo) { const i = 1 - game.fighters.indexOf(f); if (plays(i)) tell(i, { buzz: d.blocked ? 12 : 28 + d.power * 34 }); } };
+  emit = (name, f, d) => { quiet(name, f, d); if (name === 'burst' && !game.demo) [0, 1].forEach(i => { if (plays(i)) tell(i, { buzz: [50, 40, 180] }); }); if (name === 'hit' && !game.demo) { const i = 1 - game.fighters.indexOf(f); if (plays(i)) tell(i, { buzz: d.blocked ? 12 : 28 + d.power * 34 }); } };
 
   /* ---------- QR code: version 3, medium error correction, up to 42 characters ---------- */
   function qr(str) {

@@ -24,11 +24,13 @@
   #ring i { position: absolute; font-style: normal; font-size: calc(var(--u) * 2.5); color: #a996cf; left: 0; right: 0; text-align: center; }
   #ring i:nth-child(1) { top: 5%; } #ring i:nth-child(2) { bottom: 5%; }
   #knob { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; margin: -22%; border-radius: 50%; background: var(--me); border: calc(var(--u) * .7) solid var(--ink); }
-  .b { position: absolute; width: calc(var(--u) * 15.5); height: calc(var(--u) * 15.5); border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: calc(var(--u) * 3.1); line-height: 1; color: var(--ink); background: var(--c);
+  .b { position: absolute; width: calc(var(--u) * 15); height: calc(var(--u) * 15); border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center; font-size: calc(var(--u) * 3.1); line-height: 1; color: var(--ink); background: var(--c);
     border: calc(var(--u) * .7) solid var(--ink); outline: calc(var(--u) * .45) solid var(--c); }
   .b::after { content: ''; position: absolute; inset: calc(var(--u) * -1.6); border-radius: 50%; }           /* a finger just outside still counts */
   .b.on, #bar .on { filter: brightness(1.35); } .b.on { transform: scale(.9); }
   .off { opacity: .35; }
+  .b#rage { display: none; right: calc(var(--u) * 1.5); bottom: calc(var(--u) * 35.7); width: calc(var(--u) * 51.5); height: calc(var(--u) * 5.6); border-radius: calc(var(--u) * 1.6); outline: 0; font-size: calc(var(--u) * 3.4); } .b#rage::after { inset: calc(var(--u) * -.3); } .b#rage.on { transform: scale(.97); } .deep .b#rage { display: flex; }
+  #rage.full { animation: rage .35s infinite alternate; } @keyframes rage { to { background: #fff; } }
   #special.full { animation: ready .5s infinite alternate; } @keyframes ready { to { outline-width: calc(var(--u) * 1.5); } }
   #note { position: absolute; inset: 0; background: #160b28f2; display: none; align-items: center; justify-content: center; text-align: center; padding: 8%; font-size: calc(var(--u) * 5); line-height: 1.3; }
   #note.show { display: flex; }
@@ -40,12 +42,13 @@
 <body>
 <div id="pad">
   <div id="stick"><div id="ring"><i id="up"></i><i id="down"></i><div id="knob"></div></div></div>
-  <div class="b" id="light"   data-a="4" style="--c:#7df0dc; right:calc(var(--u)*37.5); bottom:calc(var(--u)*3.5)">LIGHT</div>
-  <div class="b" id="heavy"   data-a="5" style="--c:#ff7a3c; right:calc(var(--u)*19.5); bottom:calc(var(--u)*3.5)">HEAVY</div>
-  <div class="b" id="jump"    data-a="2" style="--c:#c9b8e6; right:calc(var(--u)*37.5); bottom:calc(var(--u)*22)">JUMP</div>
-  <div class="b" id="dash"    data-a="6" style="--c:#8fb8ff; right:calc(var(--u)*19.5); bottom:calc(var(--u)*22)">DASH</div>
-  <div class="b" id="special" data-a="7" style="--c:#ffcb3f; right:calc(var(--u)*1.5); bottom:calc(var(--u)*22)">SPECIAL</div>
-  <div class="b" id="block"   data-a="3" style="--c:#e88bc0; right:calc(var(--u)*1.5); bottom:calc(var(--u)*3.5)">BLOCK</div>
+  <div class="b" id="light"   data-a="4" style="--c:#7df0dc; right:calc(var(--u)*37.5); bottom:calc(var(--u)*2.6)">LIGHT</div>
+  <div class="b" id="heavy"   data-a="5" style="--c:#ff7a3c; right:calc(var(--u)*19.5); bottom:calc(var(--u)*2.6)">HEAVY</div>
+  <div class="b" id="jump"    data-a="2" style="--c:#c9b8e6; right:calc(var(--u)*37.5); bottom:calc(var(--u)*19.6)">JUMP</div>
+  <div class="b" id="dash"    data-a="6" style="--c:#8fb8ff; right:calc(var(--u)*19.5); bottom:calc(var(--u)*19.6)">DASH</div>
+  <div class="b" id="special" data-a="7" style="--c:#ffcb3f; right:calc(var(--u)*1.5); bottom:calc(var(--u)*19.6)">SPECIAL</div>
+  <div class="b" id="rage"    data-a="10" style="--c:#ff4d78">TRANSFORM</div>
+  <div class="b" id="block"   data-a="3" style="--c:#e88bc0; right:calc(var(--u)*1.5); bottom:calc(var(--u)*2.6)">BLOCK</div>
   <div id="bar"><button id="menu">PAUSE</button><div id="who">PLAYER</div><button id="side">SWITCH SIDE</button><button id="full">FULL SCREEN</button><div id="ms"></div></div>
   <div id="note" class="show">CONNECTING...</div>
 </div>
@@ -112,6 +115,7 @@ function hear(m) {
   $('light').textContent = me.ready ? 'READY' : me.menu ? 'OK' : 'LIGHT'; $('heavy').textContent = me.menu ? 'BACK' : 'HEAVY'; $('menu').textContent = me.menu ? 'BACK' : 'PAUSE';
   for (const b of ['jump', 'dash', 'special', 'block']) $(b).classList.toggle('off', !!me.menu);
   $('special').classList.toggle('full', !!me.full); if (!me.menu && !me.full) $('special').classList.add('off');
+  $('pad').classList.toggle('deep', !!me.deep); $('rage').classList.toggle('full', !!me.rage); $('rage').classList.toggle('off', !me.rage);
 }
 function connect() {
   if (refused || (ws && ws.readyState < 2)) return; clearTimeout(retry);

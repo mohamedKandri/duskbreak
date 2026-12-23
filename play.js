@@ -70,7 +70,7 @@ function tellSeats() { seats.forEach((p, i) => p && p.link.send({ seat: i, game:
 function leave(p) { const i = seatOf(p); if (i < 0) return; seats[i] = null; tellGame({ t: 'left', seat: i }); tellSeats(); }
 function phoneSays(p, text) {
   p.heard = Date.now(); const i = seatOf(p); if (i < 0) return;
-  if (/^b\d{1,3}$/.test(text)) tellGame({ t: 'pad', seat: i, mask: +text.slice(1) & 1023 });
+  if (/^b\d{1,4}$/.test(text) && +text.slice(1) < 2048) tellGame({ t: 'pad', seat: i, mask: +text.slice(1) });
   else if (/^p\d{1,16}$/.test(text)) p.link.send('q' + text.slice(1));
   else if (text === 'menu') tellGame({ t: 'menu', seat: i });
   else if (text === 'side') { tellGame({ t: 'pad', seat: 0, mask: 0 }); tellGame({ t: 'pad', seat: 1, mask: 0 }); seats.reverse(); tellSeats(); }
