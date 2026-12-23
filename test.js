@@ -1,10 +1,11 @@
+// GAME=3d.html node test.js ...   tests the 3D version instead of index.html
 // node test.js            rules
 // node test.js menu         every menu, driven by key presses
 // node test.js walls nagi   thousands of random wall combos (nagi or brann)
 // node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each
 // node test.js cpu nagi brann hard hard 60   CPU against CPU, 60 matches
 const fs=require('fs'),vm=require('vm'),path=require('path');
-const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
+const src=fs.readFileSync(path.join(__dirname,process.env.GAME||'index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx2d=new Proxy({},{get:(o,k)=>k in o?o[k]:()=>({addColorStop(){}}),set:(o,k,v)=>(o[k]=v,true)});
 class Path2D{};for(const k of ['moveTo','lineTo','arc','ellipse','quadraticCurveTo','bezierCurveTo','closePath','addPath'])Path2D.prototype[k]=(...a)=>{if(a.some(v=>typeof v==='number'&&!isFinite(v)))throw Error('bad number in '+k)};
 const on={};
