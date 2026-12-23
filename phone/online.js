@@ -59,7 +59,7 @@
     function hear({ f, k, d }) {
       let p = seats.find(q => q && q.id === f);
       if (k === 'hi' && d) {
-        if (p && p.session === d.session) return to(p, { seat: seats.indexOf(p), game: true });
+        if (p && p.session === d.session) { p.heard = now(); return tellSeats(); }                   // our answer was late or lost: tell it everything again
         let i = seats.findIndex(q => q && q.phone === d.phone), back = i >= 0;                       // the same phone after a reload keeps its side
         if (back) { if (seats[i].line) seats[i].line.close(); game({ t: 'pad', seat: i, mask: 0 }); } else i = seats.indexOf(null);
         if (i < 0) { if (now() - (full.get(f) || -9999) > 3000) { full.set(f, now()); net.say('d', { t: '{"full":true}' }, f); } return; }

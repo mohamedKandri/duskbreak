@@ -32,6 +32,9 @@
   #special.full { animation: ready .5s infinite alternate; } @keyframes ready { to { outline-width: calc(var(--u) * 1.5); } }
   #note { position: absolute; inset: 0; background: #160b28f2; display: none; align-items: center; justify-content: center; text-align: center; padding: 8%; font-size: calc(var(--u) * 5); line-height: 1.3; }
   #note.show { display: flex; }
+  /* The web host adds a badge in the corner, over the buttons. It stays visible, in the gap beside the stick, but takes no taps. */
+  #nl-badge-frame { left: 43% !important; top: auto !important; right: auto !important; bottom: 20px !important; transform: translate(-50%, 50%) scale(.56); pointer-events: none; }
+  .turned #nl-badge-frame { left: 20px !important; top: 43% !important; bottom: auto !important; transform: translate(-50%, -50%) rotate(90deg) scale(.56); }
 </style>
 </head>
 <body>

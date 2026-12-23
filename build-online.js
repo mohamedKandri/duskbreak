@@ -6,6 +6,6 @@ const out = {
   'p/index.html': read('phone/pad.html').replace('<!--ONLINE-->', () => '<script src="/online.js"></script>'),
   '_headers': '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n  Cache-Control: no-cache\n',
 };
-fs.rmSync(at('online'), { recursive: true, force: true });
+fs.mkdirSync(at('online'), { recursive: true }); for (const f of fs.readdirSync(at('online'))) fs.rmSync(at('online', f), { recursive: true });
 for (const [f, text] of Object.entries(out)) { fs.mkdirSync(path.dirname(at('online', f)), { recursive: true }); fs.writeFileSync(at('online', f), text); }
 console.log('Built:', Object.keys(out).join(', '));
