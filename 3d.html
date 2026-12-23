@@ -1262,48 +1262,7 @@ function solve(id, p) {
 const onTorso = (s, u, v) => [s.hip[0] + Math.cos(s.ta) * u + Math.sin(s.ta) * v, s.hip[1] + Math.sin(s.ta) * u - Math.cos(s.ta) * v];
 const onHead = (s, u, v) => [s.head[0] + Math.cos(s.ha) * u - Math.sin(s.ha) * v, s.head[1] + Math.sin(s.ha) * u + Math.cos(s.ha) * v];
 
-/* ---------- Hair and cloth: small rope simulations ---------- */
-const ROPES = {
-  nagi: {
-    pony:   { n: 7, len: 11.5, at: s => onHead(s, -13, -13), drop: 0.42, wind: 0.34 },
-    scarfA: { n: 8, len: 11, at: s => onTorso(s, -8, 45), drop: 0.22, wind: 0.62 },
-    scarfB: { n: 7, len: 10, at: s => onTorso(s, -7, 43), drop: 0.32, wind: 0.5 },
-    clothA: { n: 4, len: 13, at: s => onTorso(s, 6, 4), drop: 0.8, wind: 0.12 },
-    clothB: { n: 5, len: 13, at: s => onTorso(s, -8, 4), drop: 0.7, wind: 0.24 },
-  },
-  brann: {
-    coatA:  { n: 5, len: 14, at: s => onTorso(s, -17, 8), drop: 0.8, wind: 0.3 },
-    coatB:  { n: 5, len: 13, at: s => onTorso(s, -8, 6), drop: 0.85, wind: 0.2 },
-    belt:   { n: 4, len: 10, at: s => onTorso(s, 12, 1), drop: 0.8, wind: 0.14 },
-  },
-};
 const toWorld = (f, p) => [f.x + p[0] * f.facing, f.y + p[1]];
-function resetRopes(f, an, s) {
-  an.ropes = {};
-  for (const k in ROPES[f.id]) {
-    const r = ROPES[f.id][k], [x, y] = toWorld(f, r.at(s));
-    an.ropes[k] = Array.from({ length: r.n }, (_, i) => ({ x: x - f.facing * i * r.len * 0.6, y: y + i * r.len * 0.8, ox: x - f.facing * i * r.len * 0.6, oy: y + i * r.len * 0.8 }));
-  }
-}
-function updateRopes(f, an, s) {
-  for (const k in ROPES[f.id]) {
-    const r = ROPES[f.id][k], pts = an.ropes[k], [ax, ay] = toWorld(f, r.at(s));
-    if (Math.hypot(pts[0].x - ax, pts[0].y - ay) > 130) return resetRopes(f, an, s);
-    const gust = r.wind * (1 + 0.5 * Math.sin(game.frame * 0.09 + ax * 0.01));
-    pts.forEach((p, i) => {
-      const vx = clamp((p.x - p.ox) * 0.9, -26, 26), vy = clamp((p.y - p.oy) * 0.9, -26, 26);
-      p.ox = p.x; p.oy = p.y;
-      if (!i) { p.x = ax; p.y = ay; return; }
-      p.x += vx - f.facing * gust; p.y += vy + r.drop + Math.sin(game.frame * 0.16 - i * 0.9) * r.wind * 0.5;
-    });
-    for (let pass = 0; pass < 5; pass++) for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, k2 = (d - r.len) / d;
-      if (i === 1) { b.x -= dx * k2; b.y -= dy * k2; } else { a.x += dx * k2 / 2; a.y += dy * k2 / 2; b.x -= dx * k2 / 2; b.y -= dy * k2 / 2; }
-    }
-    for (const p of pts) if (p.y > -3) p.y = -3;
-  }
-}
-
 /* ---------- One animation step per logic step ---------- */
 function weaponPoints(id, move, s, before) {
   if (id === 'nagi') return [[lerp(s.ha1[0], s.tip[0], 0.3), lerp(s.ha1[1], s.tip[1], 0.3)], s.tip];
@@ -1320,10 +1279,8 @@ function sweep(f) {
 function animate(f) {
   let an = f.anim;
   if (!an) {
-    an = f.anim = { pose: full(f.id, {}), prev: null, from: null, key: '', stride: 0, trail: [], ropes: null, blink: 90 };
+    an = f.anim = { pose: full(f.id, {}), prev: null, from: null, key: '', stride: 0, trail: [], blink: 90 };
     an.prev = an.from = an.pose;
-    resetRopes(f, an, solve(f.id, an.pose));
-    for (let i = 0; i < 60; i++) updateRopes(f, an, solve(f.id, an.pose));
   }
   const key = f.state + (f.state === 'attack' ? f.attackId : '');
   if (key !== an.key) { an.key = key; an.from = an.pose; }
@@ -1331,8 +1288,6 @@ function animate(f) {
   const [want, rate] = wantedPose(f, an);
   an.prev = an.pose;
   an.pose = rate >= 1 ? want : mix(an.pose, want, rate);
-  const s = solve(f.id, an.pose);
-  updateRopes(f, an, s);
   if (--an.blink < -5) an.blink = 100 + (game.frame * 37) % 170;
 
   // weapon trail, sampled between frames so fast swings stay round
@@ -1348,269 +1303,9 @@ function animate(f) {
   }
 }
 
-/* ---------- Cel drawing helpers ---------- */
-let ink = INK, light = [4, -4];
-/* A path that remembers how it was built, so its lit area can be derived without masking. */
-class Shape extends Path2D {
-  constructor() { super(); this.l = this.t = 1e9; this.r = this.b = -1e9; this.caps = null; this.lit = null; }
-  see(x, y) { if (x < this.l) this.l = x; if (x > this.r) this.r = x; if (y < this.t) this.t = y; if (y > this.b) this.b = y; }
-  moveTo(x, y) { this.see(x, y); super.moveTo(x, y); }
-  lineTo(x, y) { this.see(x, y); super.lineTo(x, y); }
-  quadraticCurveTo(a, b, x, y) { this.see(x, y); this.see((a + x) / 2, (b + y) / 2); super.quadraticCurveTo(a, b, x, y); }
-  bezierCurveTo(a, b, c, d, x, y) { this.see(x, y); this.see((a + c) / 2, (b + d) / 2); super.bezierCurveTo(a, b, c, d, x, y); }
-  arc(x, y, q, a, b) { if (!this.caps) { this.see(x - q, y - q); this.see(x + q, y + q); } super.arc(x, y, q, a, b); }
-}
-function capsule(path, a, ra, b, rb) {
-  const g = Math.atan2(b[1] - a[1], b[0] - a[0]), q = Math.PI / 2;
-  path.moveTo(a[0] + Math.cos(g + q) * ra, a[1] + Math.sin(g + q) * ra);
-  path.arc(a[0], a[1], ra, g + q, g + 3 * q); path.arc(b[0], b[1], rb, g - q, g + q); path.closePath();
-}
-function limb(path, a, ra, b, rb) { (path.caps = path.caps || []).push([a, ra, b, rb]); capsule(path, a, ra, b, rb); }
-const shape = fn => { const p = new Shape(); fn(p); return p; };
-const poly = pts => shape(p => { pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); });
-/* Outline, shadow colour, then the lit part: slightly smaller and moved towards the light. */
-function cel(path, col, w = 7, k = 1) {
-  if (w && path.lit) { ctx.fillStyle = ink; ctx.fill(path.lit(-w / 2)); }
-  else if (w && path.caps) {        // limbs: a fatter copy underneath is much cheaper than a stroke
-    const p = new Path2D();
-    for (const [a, ra, b, rb] of path.caps) capsule(p, a, ra + w / 2, b, rb + w / 2);
-    ctx.fillStyle = ink; ctx.fill(p);
-  } else if (w) { ctx.lineWidth = w; ctx.strokeStyle = ink; ctx.stroke(path); }
-  ctx.fillStyle = col[1]; ctx.fill(path);
-  if (col[0] === col[1]) return;
-  ctx.fillStyle = col[0];
-  const dx = light[0] * k * 0.55, dy = light[1] * k * 0.55, d = Math.hypot(dx, dy);
-  if (path.caps || path.lit) {
-    const p = path.lit ? path.lit(d) : new Path2D();
-    if (path.caps) for (const [a, ra, b, rb] of path.caps) capsule(p, a, Math.max(0.5, ra - d), b, Math.max(0.5, rb - d));
-    ctx.translate(dx, dy); ctx.fill(p); ctx.translate(-dx, -dy);
-    return;
-  }
-  const cx = (path.l + path.r) / 2, cy = (path.t + path.b) / 2;
-  ctx.save();
-  ctx.translate(cx + dx, cy + dy);
-  ctx.scale(Math.max(0.2, 1 - 2 * Math.abs(dx) / (path.r - path.l)), Math.max(0.2, 1 - 2 * Math.abs(dy) / (path.b - path.t)));
-  ctx.translate(-cx, -cy); ctx.fill(path);
-  ctx.restore();
-}
-function line(pts, col, w) {
-  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
-}
 const between = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
-/* Ribbon along a rope. width(k) with k from 0 (root) to 1 (tip). */
-function ribbon(pts, width) {
-  const p = ribbonPath(pts, width);
-  p.lit = d => {                    // d > 0 shrinks, d < 0 grows (also past both ends)
-    let q = pts;
-    if (d < 0) {
-      const n = pts.length, past = (a, b) => { const l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] - (b[0] - a[0]) * -d / l, a[1] - (b[1] - a[1]) * -d / l]; };
-      q = [past(pts[0], pts[1]), ...pts.slice(1, n - 1), past(pts[n - 1], pts[n - 2])];
-    }
-    return ribbonPath(q, k => Math.max(0, width(k) - d));
-  };
-  return p;
-}
-function ribbonPath(pts, width) {
-  const L = [], R = [];
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const d = Math.hypot(nx, ny) || 1, w = width(i / (pts.length - 1)); nx *= w / d; ny *= w / d;
-    L.push([p[0] + nx, p[1] + ny]); R.unshift([p[0] - nx, p[1] - ny]);
-  });
-  const path = new Path2D(), curve = side => { for (let i = 1; i < side.length - 1; i++) { const m = between(side[i], side[i + 1], 0.5); path.quadraticCurveTo(side[i][0], side[i][1], m[0], m[1]); } const e = side[side.length - 1]; path.lineTo(e[0], e[1]); };
-  path.moveTo(L[0][0], L[0][1]); curve(L); path.lineTo(R[0][0], R[0][1]); curve(R); path.closePath();
-  return path;
-}
-function ropePoints(f, name, s, alpha) {
-  const pts = f.anim.ropes[name], root = ROPES[f.id][name].at(s);
-  const x0 = lerp(pts[0].ox, pts[0].x, alpha), y0 = lerp(pts[0].oy, pts[0].y, alpha);
-  return pts.map(p => [root[0] + (lerp(p.ox, p.x, alpha) - x0) * f.facing, root[1] + lerp(p.oy, p.y, alpha) - y0]);
-}
-function foot(an, angle, size, col, w, tall = 1) {
-  const c = Math.cos(angle), n = Math.sin(angle), q = (x, y) => [an[0] + (x * c - y * n) * size, an[1] + (x * n + y * c) * size];
-  cel(shape(p => { const g = (m, ...a) => p[m](...a.flat());
-    g('moveTo', q(-6, -7 * tall)); g('lineTo', q(5, -7 * tall)); g('quadraticCurveTo', q(8, -1), q(16, 1)); g('quadraticCurveTo', q(20, 4), q(18, 7)); g('lineTo', q(-7, 7)); g('quadraticCurveTo', q(-9, 0), q(-6, -7 * tall)); p.closePath(); }), col, w, 0.7);
-}
 
-/* ---------- NAGI ---------- */
-function drawNagi(f, s, L, a, mood) {
-  const W = 6.5, rope = n => ropePoints(f, n, s, a);
-  // far side: scarf tails, ponytail
-  const tail = (n, w) => { const pts = rope(n); cel(ribbon(pts, k => w * (0.55 + 0.75 * k)), L.trim, W, 0.8); };
-  tail('scarfB', 7);
-  const pony = rope('pony');
-  cel(ribbon(pony, k => 9.5 * Math.sin(Math.PI * (0.22 + 0.76 * k)) + 0.4), L.hair, W);
-  cel(ribbon(pony.slice(4), k => 7 * (1 - k) + 0.3), [L.tip, L.trim[1]], 0);
-  // far arm
-  cel(shape(p => { limb(p, s.sh2, 6, s.el2, 5); }), L.skin, W, 0.6);
-  nagiSleeve(s.el2, s.ha2, L, W);
-  // cloth behind, far leg
-  cel(ribbon(rope('clothB'), k => 9 + 6 * k), L.trim, W);
-  nagiLeg(s.hj2, s.kn2, s.an2, s.fa2, L, W);
-  // scabbard
-  const sc = onTorso(s, -9, 6), sa = s.ta + 2.55 - clamp(s.rot, 0, 1.57) * 0.56;   // lies along the body when she is down
-  line([[sc[0] - Math.cos(sa) * 16, sc[1] - Math.sin(sa) * 16], [sc[0] + Math.cos(sa) * 48, sc[1] + Math.sin(sa) * 48]], ink, 11);
-  line([[sc[0] - Math.cos(sa) * 15, sc[1] - Math.sin(sa) * 15], [sc[0] + Math.cos(sa) * 46, sc[1] + Math.sin(sa) * 46]], L.accent, 5.5);
-  nagiLeg(s.hj1, s.kn1, s.an1, s.fa1, L, W);
-  // torso
-  const T = (u, v) => onTorso(s, u, v);
-  cel(shape(p => { const g = (m, ...q) => p[m](...q.flat());
-    g('moveTo', T(-11, -6)); g('quadraticCurveTo', T(-9, 8), T(-7.5, 14)); g('quadraticCurveTo', T(-12, 28), T(-12, 38)); g('quadraticCurveTo', T(-10, 47), T(-3, 48));
-    g('lineTo', T(5, 47)); g('quadraticCurveTo', T(12, 43), T(13, 33)); g('quadraticCurveTo', T(12, 22), T(8, 15)); g('quadraticCurveTo', T(10, 6), T(12, -6)); p.closePath(); }), L.top, W);
-  line([T(3, 46), T(9, 30), T(1, 15)], L.trim[0], 3.4);
-  cel(poly([T(-9, 17), T(9.5, 17), T(10.5, 7), T(-10, 7)]), L.trim, 4, 0.6);          // sash
-  cel(poly([T(5, 14), T(10.5, 14), T(10.5, 9), T(5, 9)]), [L.accent, L.accent], 2.5);
-  cel(ribbon(rope('clothA'), k => 8 + 5 * k), L.trim, W);
-  // head
-  cel(shape(p => limb(p, T(-1, 44), 5.5, between(s.neck, s.head, 0.6), 5)), [L.skin[1], L.skin[1]], W);
-  nagiHead(s, L, W, mood);
-  // scarf around the neck, over the hair root
-  tail('scarfA', 6.5);
-  cel(shape(p => { const g = (m, ...q) => p[m](...q.flat());
-    g('moveTo', T(-13, 41)); g('quadraticCurveTo', T(-13, 53), T(-2, 53)); g('quadraticCurveTo', T(11, 54), T(13, 45)); g('quadraticCurveTo', T(10, 38), T(-1, 38)); g('quadraticCurveTo', T(-10, 37), T(-13, 41)); p.closePath(); }), L.trim, W, 0.8);
-  line([T(-8, 46), T(2, 44), T(10, 47)], L.trim[1], 2);
-  // sword, near arm
-  const c = Math.cos(s.wa), n = -Math.sin(s.wa), B = (x, y) => [s.ha1[0] + c * x - n * y, s.ha1[1] + n * x + c * y], len = RIG.nagi.blade;
-  line([B(-15, 0), B(6, 0)], ink, 9.5); line([B(-14, 0), B(5, 0)], L.accent, 4.5);
-  cel(poly([B(7, -4), B(len - 11, -4.4), B(len, 0.5), B(len - 8, 3.4), B(7, 3.4)]), L.blade, 5.5, 0.6);
-  line([B(12, -1.6), B(len - 12, -2)], '#fff', 1.8);
-  cel(poly([B(4, -8.5), B(8.5, -8.5), B(8.5, 8.5), B(4, 8.5)]), ['#ffd86b', '#c98a2e'], 4.5, 0.4);
-  cel(shape(p => limb(p, s.sh1, 6.8, s.el1, 5.4)), L.skin, W, 0.7);
-  cel(shape(p => limb(p, between(s.sh1, s.el1, -0.05), 8.4, between(s.sh1, s.el1, 0.42), 7)), L.top, W, 0.8);
-  line([between(s.sh1, s.el1, 0.4)], L.trim[0], 3);
-  nagiSleeve(s.el1, s.ha1, L, W);
-}
-function nagiSleeve(e, h, L, W) {
-  const g = Math.atan2(h[1] - e[1], h[0] - e[0]), c = Math.cos(g), n = Math.sin(g), q = (x, y) => [e[0] + c * x - n * y, e[1] + n * x + c * y], d = Math.hypot(h[0] - e[0], h[1] - e[1]);
-  cel(shape(p => p.arc(h[0], h[1], 5.6, 0, 7)), L.skin, W, 0.6);
-  cel(shape(p => { const m = (k, ...a) => p[k](...a.flat()); m('moveTo', q(-4, -5.5)); m('lineTo', q(d - 5, -7.5)); m('quadraticCurveTo', q(d - 2, 0), q(d - 7, 14)); m('quadraticCurveTo', q(d * 0.4, 9), q(-4, 5.5)); p.closePath(); }), L.top, W, 0.9);
-  line([q(d - 7, -6.5), q(d - 5, 1), q(d - 9.5, 11.5)], L.trim[0], 3.2);
-}
-function nagiLeg(h, k, a, ang, L, W) {
-  cel(shape(p => { limb(p, h, 11, k, 7.6); limb(p, k, 7.6, a, 5); }), L.legs, W);
-  foot(a, ang, 0.92, L.plate, W - 1);
-  const top = between(k, a, 0.1), bot = between(k, a, 0.86), g = Math.atan2(a[1] - k[1], a[0] - k[0]), nx = Math.sin(g), ny = -Math.cos(g);
-  const o = (p, d) => [p[0] + nx * d, p[1] + ny * d], tip = between(k, a, -0.16);
-  cel(poly([o(top, -7.4), o(tip, 5), o(top, 9.4), o(bot, 6.6), o(bot, -5.6)]), L.plate, W - 1.5, 0.8);
-  line([o(between(k, a, 0.2), 2), o(bot, 1.2)], L.trim[0], 2.4);
-}
-function nagiHead(s, L, W, mood) {
-  ctx.save(); ctx.translate(s.head[0], s.head[1]); ctx.rotate(s.ha);
-  // hair mass behind the face
-  cel(shape(p => { p.moveTo(6, -19); p.bezierCurveTo(-12, -24, -22, -10, -18, 4); p.lineTo(-13, 15); p.lineTo(-9, 8); p.lineTo(-4, 14); p.lineTo(4, 0); p.closePath(); }), L.hair, W);
-  // face
-  cel(shape(p => { p.moveTo(-8, -10); p.lineTo(12, -11); p.quadraticCurveTo(15.5, -4, 14.6, 0.5); p.lineTo(16.4, 4); p.lineTo(14, 6); p.quadraticCurveTo(13, 13, 7, 16.5); p.quadraticCurveTo(1, 15, -5, 8); p.quadraticCurveTo(-9, 3, -8, -10); p.closePath(); }), L.skin, W - 1, 0.7);
-  const hurt = mood === 'hurt' || mood === 'out', angry = mood === 'fierce';
-  if (hurt) { line([[2, -2.5], [6.5, 0.5], [2, 3]], INK, 2.2); line([[14, -2], [10.8, 0.5], [14, 2.6]], INK, 2); }
-  else if (mood === 'happy' || mood === 'blink') { line([[1.5, 1.4], [4.5, -1.2], [8, 1.4]], INK, 2.3); line([[10.6, 1.2], [12.4, -0.8], [14.2, 1]], INK, 2); }
-  else {
-    const eye = (x, w, h) => {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, 0.6, w, h, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = L.eye; ctx.beginPath(); ctx.ellipse(x + w * 0.22, 0.8, w * 0.72, h * 0.92, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(x + w * 0.3, 1, w * 0.36, h * 0.55, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillRect(x + w * 0.1, -2, 1.5, 1.8);
-    };
-    eye(4.6, 3.6, 4.2); eye(12.2, 1.9, 3.7);
-    line([[0.2, -1.6], [2.4, -3.8], [8.4, -3]], INK, 2.4); line([[10.2, -3], [12, -3.8], [14.4, -2.6]], INK, 2.1);
-  }
-  if (angry) { line([[1.4, -8], [8.6, -5]], INK, 1.9); line([[10.4, -5], [14.2, -7.4]], INK, 1.8); }
-  else { line([[1.4, -7.4], [4.8, -8.6], [8.2, -7.4]], INK, 1.5); line([[10.6, -7.6], [13.8, -8]], INK, 1.4); }
-  if (angry || hurt) { ctx.fillStyle = '#7c1f3c'; ctx.beginPath(); ctx.ellipse(10, 9.6, 2.7, hurt ? 2.2 : 3, 0.1, 0, 7); ctx.fill(); }
-  else if (mood === 'happy') line([[7, 8.4], [9.8, 10.2], [12.6, 8.2]], INK, 1.7);
-  else line([[8.4, 9.6], [12, 9.2]], INK, 1.6);
-  line([[4.2, 5.2], [6.8, 4.6]], L.accent, 1.8);                                    // face paint
-  line([[4.8, 7.4], [6.8, 7]], L.accent, 1.5);
-  // fringe and side lock
-  cel(shape(p => { p.moveTo(-17, -4); p.bezierCurveTo(-18, -20, -4, -25, 7, -20); p.quadraticCurveTo(15, -17, 16.5, -7); p.lineTo(12.6, -10.5); p.lineTo(11.6, -3.6); p.lineTo(7.6, -10.6); p.lineTo(4, -2.6); p.lineTo(0.6, -9); p.lineTo(-3, 3); p.lineTo(-3.6, 14); p.lineTo(-8, 6); p.lineTo(-10, 9); p.quadraticCurveTo(-16, 4, -17, -4); p.closePath(); }), L.hair, W - 1);
-  line([[-9, -14.5], [-2, -17.6], [5, -16.6]], L.tip, 2.2);
-  cel(shape(p => p.arc(-14, -13, 4.6, 0, 7)), [L.accent, L.accent], 4);              // hair tie
-  ctx.restore();
-}
-
-/* ---------- BRANN ---------- */
-function drawBrann(f, s, L, a, mood) {
-  const W = 7.5, rope = n => ropePoints(f, n, s, a), T = (u, v) => onTorso(s, u, v), hot = f.state === 'attack' || f.energy >= CONFIG.energy.max;
-  cel(ribbon(rope('coatA'), k => 13 + 4 * k), L.vest, W);
-  brannArm(s.sh2, s.el2, s.ha2, L, W, hot, true);
-  brannLeg(s.hj2, s.kn2, s.an2, s.fa2, L, W);
-  cel(ribbon(rope('coatB'), k => 12 + 4 * k), L.vest, W);
-  brannLeg(s.hj1, s.kn1, s.an1, s.fa1, L, W);
-  // torso: skin, muscles, open vest
-  cel(shape(p => { const g = (m, ...q) => p[m](...q.flat());
-    g('moveTo', T(-19, -5)); g('quadraticCurveTo', T(-21, 20), T(-30, 42)); g('quadraticCurveTo', T(-30, 60), T(-14, 66)); g('lineTo', T(12, 65)); g('quadraticCurveTo', T(30, 60), T(30, 42)); g('quadraticCurveTo', T(25, 18), T(20, -5)); p.closePath(); }), L.skin, W, 1.4);
-  const mus = L.skin[1];
-  line([T(27, 40), T(18, 34), T(5, 37)], mus, 3); line([T(8, 58), T(7, 38), T(7, 6)], mus, 2.6);
-  line([T(20, 27), T(9, 26)], mus, 2.4); line([T(19, 17), T(9, 16)], mus, 2.4);
-  line([T(24, 52), T(17, 47), T(20, 42), T(13, 38)], hot ? L.glow : L.accent, 2.6);  // ember scar
-  cel(shape(p => { const g = (m, ...q) => p[m](...q.flat());
-    g('moveTo', T(-19, -3)); g('quadraticCurveTo', T(-22, 20), T(-31, 42)); g('quadraticCurveTo', T(-31, 61), T(-14, 67)); g('lineTo', T(0, 66)); g('quadraticCurveTo', T(6, 48), T(-1, 30)); g('lineTo', T(1, -3)); p.closePath(); }), L.vest, W - 1.5, 1.2);
-  line([T(-1, 62), T(3.6, 47), T(-2, 30), T(-1, 2)], L.metal[0], 2.6);
-  // belt
-  cel(poly([T(-20, 5), T(21, 5), T(20, -7), T(-19, -7)]), L.boots, W - 1.5);
-  cel(ribbon(rope('belt'), k => 5 + 2 * k), L.metal, W - 1.5, 0.6);
-  cel(shape(p => { const c = T(10, -1); p.arc(c[0], c[1], 8.5, 0, 7); }), L.metal, 5);
-  { const c = T(10, -1); ctx.fillStyle = hot ? L.glow : L.accent; ctx.beginPath(); ctx.arc(c[0], c[1], 3.8, 0, 7); ctx.fill(); }
-  brannHead(f, s, L, W, mood);
-  brannArm(s.sh1, s.el1, s.ha1, L, W, hot, false);
-  // fur collar over the shoulder
-  const fur = []; for (let i = 0; i <= 12; i++) { const k = i / 12, u = lerp(-31, 8, k), v = 57 + Math.sin(k * Math.PI) * 13 - k * 3; fur.push(T(u, v + (i % 2 ? 6 : -1))); }
-  for (let i = 9; i >= 0; i--) { const k = i / 9, u = lerp(-27, 5, k), v = 46 + Math.sin(k * Math.PI) * 11; fur.push(T(u, v - (i % 2 ? 5 : 0))); }
-  cel(poly(fur), L.fur, W - 1, 1);
-}
-function brannArm(sh, el, ha, L, W, hot, far) {
-  cel(shape(p => { limb(p, sh, 17, between(sh, el, 0.5), 14.5); limb(p, between(sh, el, 0.35), 14.5, el, 11); }), L.skin, W, 1.1);
-  const g0 = Math.atan2(el[1] - sh[1], el[0] - sh[0]), m = (k, o) => [lerp(sh[0], el[0], k) - Math.sin(g0) * o, lerp(sh[1], el[1], k) + Math.cos(g0) * o];
-  line([m(0.35, -7), m(0.6, -3), m(0.85, -6)], L.skin[1], 2.4);
-  line([m(0.1, 6), m(0.3, 1), m(0.42, 6), m(0.62, 2)], hot ? L.glow : L.accent, 2.4);
-  const g = Math.atan2(ha[1] - el[1], ha[0] - el[0]), c = Math.cos(g), n = Math.sin(g), q = (x, y) => [el[0] + c * x - n * y, el[1] + n * x + c * y], d = Math.hypot(ha[0] - el[0], ha[1] - el[1]);
-  // gauntlet: flared cuff, vents, big fist
-  cel(poly([q(-7, -13), q(3, -17), q(d - 6, -15), q(d - 6, 15), q(3, 17), q(-7, 13), q(-2, 0)]), L.metal, W, 1.2);
-  for (const x of [0.32, 0.56]) line([q(d * x, -8), q(d * x + 3, 8)], hot ? L.glow : L.metal[1], 3.6);
-  cel(shape(p => { const r = (x, y) => q(d + x, y), t = (k, ...a) => p[k](...a.flat());
-    t('moveTo', r(-9, -15)); t('quadraticCurveTo', r(6, -20), r(15, -14)); t('quadraticCurveTo', r(21, 0), r(15, 14)); t('quadraticCurveTo', r(4, 20), r(-9, 15)); p.closePath(); }), L.metal, W, 1.2);
-  for (const y of [-6, 1, 8]) line([q(d + 8, y), q(d + 17, y)], ink, 2.2);
-  line([q(d - 7, -13), q(d - 7, 13)], ink, 2.6);
-}
-function brannLeg(h, k, a, ang, L, W) {
-  cel(shape(p => { limb(p, h, 18, k, 16); limb(p, k, 16, between(k, a, 0.62), 14); }), L.legs, W, 1.2);
-  const f = between(h, k, 0.75), g = Math.atan2(k[1] - h[1], k[0] - h[0]);
-  line([[f[0] - Math.sin(g) * 9, f[1] + Math.cos(g) * 9], [f[0] + Math.sin(g) * 2, f[1] - Math.cos(g) * 2]], L.legs[1], 2.6);
-  foot(a, ang, 1.42, L.boots, W);
-  cel(shape(p => limb(p, between(k, a, 0.62), 12.5, between(k, a, 0.98), 10.5)), L.boots, W - 1);
-  const c = Math.cos(ang), n = Math.sin(ang), q = (x, y) => [a[0] + x * c - y * n, a[1] + x * n + y * c];
-  cel(poly([q(14, -1), q(23, 2), q(26, 9.5), q(13, 9.5)]), L.metal, 4.5, 0.6);
-  line([between(k, a, 0.6), between(k, a, 0.66)], L.metal[0], 3);
-}
-function brannHead(f, s, L, W, mood) {
-  const flick = i => Math.sin(game.frame * 0.13 + i * 1.9) * 2.6;
-  ctx.save(); ctx.translate(s.head[0], s.head[1]); ctx.rotate(s.ha);
-  // mane: flame-shaped spikes sweeping back
-  const spikes = [[10, -21, 8, -33], [1, -22, -6, -38], [-8, -20, -21, -36], [-14, -14, -34, -26], [-17, -6, -39, -11], [-17, 3, -36, 5], [-14, 11, -27, 19]];
-  const mane = k => shape(p => { p.moveTo(15, -13); spikes.forEach(([bx, by, tx, ty], i) => {
-    p.quadraticCurveTo(lerp(bx, tx, 0.35 * k) + 3, lerp(by, ty, 0.5 * k), lerp(bx, tx, k) + flick(i) * k, lerp(by, ty, k) + flick(i + 3) * k * 0.7);
-    p.lineTo(bx - 4, by + 3); }); p.lineTo(-4, 14); p.lineTo(6, 0); p.closePath(); });
-  cel(mane(1), L.hair, W, 1.1);
-  ctx.fillStyle = L.tip; ctx.fill(mane(0.5));
-  // face
-  cel(shape(p => { p.moveTo(-8, -13); p.lineTo(13, -13); p.quadraticCurveTo(16.5, -8, 15.6, -4); p.lineTo(19.5, 3.4); p.lineTo(15.6, 5.4); p.lineTo(15.6, 14); p.lineTo(-6, 14); p.closePath(); }), L.skin, W - 1, 0.8);
-  cel(shape(p => p.ellipse(-6.5, 1, 3.6, 5, 0, 0, 7)), L.skin, 3.6, 0.5);
-  const hurt = mood === 'hurt' || mood === 'out';
-  if (hurt) { line([[3.6, -3], [8, -0.8], [3.8, 1.6]], INK, 2.5); line([[15.6, -2.6], [12.4, -0.6], [15.4, 1.4]], INK, 2.3); }
-  else if (mood === 'happy' || mood === 'blink') { line([[3.6, 0.4], [6.4, -1.8], [9.4, 0.4]], INK, 2.5); line([[12, 0.2], [13.8, -1.5], [15.6, 0]], INK, 2.2); }
-  else {
-    ctx.fillStyle = INK; ctx.fillRect(3, -3.4, 7.2, 4.6); ctx.fillRect(11.6, -3.4, 4.2, 4.4);
-    ctx.fillStyle = L.eye; ctx.fillRect(5.4, -2.2, 3.8, 3); ctx.fillRect(13, -2.2, 2.3, 2.8);
-  }
-  cel(poly([[1.4, -9], [10, -5.6], [9.6, -2.8], [1.6, -5.2]]), L.hair, 2.6, 0.3);    // brows
-  cel(poly([[11.4, -5.4], [16.6, -8.4], [16.8, -5.2], [11.8, -2.8]]), L.hair, 2.6, 0.3);
-  // beard
-  cel(shape(p => { p.moveTo(-7, 3); p.lineTo(-2, 6); p.quadraticCurveTo(6, 4.6, 10, 6.4); p.lineTo(17, 6); p.lineTo(19, 12); p.lineTo(16.6 + flick(1) * 0.3, 21); p.lineTo(12.4, 17.6); p.lineTo(9 + flick(2) * 0.4, 26); p.lineTo(4, 19); p.lineTo(-2, 23.5); p.lineTo(-4, 15); p.lineTo(-9, 14); p.closePath(); }), L.hair, W - 1.5, 0.9);
-  if (mood === 'fierce' || hurt || mood === 'happy') { ctx.fillStyle = '#5c1224'; ctx.beginPath(); ctx.ellipse(12, 11, 4.4, mood === 'happy' ? 2.8 : 3.8, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(8.6, 7.8, 7, 2.1); }
-  else line([[8.6, 10.8], [15.6, 10]], INK, 2);
-  ctx.restore();
-}
-
-/* ---------- Putting a fighter on screen ---------- */
+/* ---------- Faces and the special move's close-up ---------- */
 function moodOf(f) {
   if (f.hp <= 0) return 'out';
   if (f.state === 'hit' || f.state === 'down') return 'hurt';
@@ -1618,49 +1313,6 @@ function moodOf(f) {
   if (f.state === 'attack' || (f.state === 'block' && f.stun > 0)) return 'fierce';
   return f.anim.blink < 0 ? 'blink' : 'calm';
 }
-const WHITE = {}; for (const k of ['hair','skin','top','trim','legs','plate','blade','vest','fur','metal','boots']) WHITE[k] = ['#fff','#fff'];
-for (const k of ['tip','accent','eye','glow']) WHITE[k] = '#fff';
-function drawBody(f, pose, alpha, mood, look) {
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  (f.id === 'brann' ? drawBrann : drawNagi)(f, solve(f.id, pose), look, alpha, mood);
-}
-function drawTrail(f) {
-  const t = f.anim.trail; if (t.length < 2) return;
-  const y0 = CONFIG.stage.floorY, L = lookOf(f), quad = (p, q, k0, k1, col, al) => {
-    ctx.globalAlpha = al; ctx.fillStyle = col; ctx.beginPath();
-    const A = between(p.a, p.b, k0), B = between(p.a, p.b, k1), C = between(q.a, q.b, k1), D = between(q.a, q.b, k0);
-    ctx.moveTo(A[0], y0 + A[1]); ctx.lineTo(B[0], y0 + B[1]); ctx.lineTo(C[0], y0 + C[1]); ctx.lineTo(D[0], y0 + D[1]); ctx.fill();
-  };
-  ctx.save();
-  for (let i = 1; i < t.length; i++) {
-    if (t[i].cut) continue;
-    const fade = clamp(1 - t[i].age / 6, 0, 1), inner = f.id === 'nagi' ? 1 - fade : 0.5 - fade * 0.5, outer = f.id === 'nagi' ? 1 : 0.5 + fade * 0.5;
-    quad(t[i - 1], t[i], inner, outer, L.main, 0.75 * fade);
-    quad(t[i - 1], t[i], lerp(inner, outer, f.id === 'nagi' ? 0.55 : 0.3), f.id === 'nagi' ? outer : lerp(inner, outer, 0.7), f.id === 'nagi' ? '#fff' : L.tip, 0.9 * fade);
-  }
-  ctx.restore();
-}
-function drawFighter(f, alpha) {
-  if (!f.anim) animate(f);
-  const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha), c = f.cfg, an = f.anim, y0 = CONFIG.stage.floorY;
-  const k = game.frozen ? 1 : alpha, near = clamp(1 + y / 500, 0.4, 1), long = f.state === 'down' ? 1.7 : 1;
-  ctx.fillStyle = 'rgba(8,3,18,.5)';
-  ctx.beginPath(); ctx.ellipse(x, y0 + 10, c.push.w * 0.85 * near * long, 9 * near, 0, 0, 7); ctx.fill();
-  const shake = f.state === 'hit' && game.hitstop > 0 ? (game.hitstop % 2 ? 4 : -4) : 0;   // rattled while frozen
-  ctx.save(); ctx.translate(x + shake, y0 + y); ctx.scale(f.facing, 1);
-  light = [-3.6 * f.facing, -3.6];                       // the light always comes from the left
-  ink = f.invuln > 0 && f.state !== 'attack' && f.invuln % 6 < 3 ? '#fff' : INK;
-  drawBody(f, mix(an.prev, an.pose, k), k, moodOf(f), f.flash > 0 ? WHITE : lookOf(f));
-  ink = INK;
-  if (f.state === 'block') {                             // guard arc, bright when it stops a hit
-    ctx.lineWidth = f.stun > 0 ? 9 : 3; ctx.strokeStyle = f.stun > 0 ? '#fff' : 'rgba(255,255,255,.35)';
-    ctx.beginPath(); ctx.ellipse(0, -c.hurt.h / 2, c.push.w * 0.5 + 34, c.hurt.h * 0.56, 0, -0.9, 0.9); ctx.stroke();
-  }
-  ctx.restore();
-  drawTrail(f);
-  if (f.state === 'attack' && f.moveName === 'special' && attackPhase(f) === 'active') drawSpecial(f, x);
-}
-
 /* Special move cut-in: a slanted band with a close-up and the move's name. */
 function drawCutin(cut) {
   const f = game.fighters[cut.who], n = CONFIG.energy.cutinFrames, t = cut.t, dir = cut.who ? -1 : 1;
@@ -1677,12 +1329,9 @@ function drawCutin(cut) {
     const y = 160 + i * 21, len = 260 + (i * 97) % 340, x = 1500 - ((t * (46 + i % 5 * 9) + i * 211) % 2100);
     ctx.lineWidth = 3 + i % 4 * 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.0625); ctx.stroke();
   }
-  const z = 3.7, id = f.id, pose = full(id, POSES[id].portrait), k = solve(id, pose);
-  pose.hd += lerp(0.25, 0, slide);
-  ctx.translate(lerp(-300, 350, slide) + t * 0.6 - k.head[0] * z, 318 - k.head[1] * z);
-  ctx.scale(z, z); light = [-3.6 * dir, -3.6];
-  drawBody({ ...f, facing: f.facing, state: 'attack' }, pose, 1, t > 12 ? 'fierce' : 'calm', lookOf(f));
-  ctx.restore();
+  const x = lerp(-650, 0, slide) + t * 0.6, y = 318 - CLOSE.y;       // the picture already faces the right way
+  if (dir < 0) { ctx.translate(x + CLOSE.w, y); ctx.scale(-1, 1); } else ctx.translate(x, y);
+  ctx.drawImage(closeUp, 0, 0, CLOSE.w, CLOSE.h); ctx.restore();
   text(f.cfg.attacks.special.title, dir > 0 ? lerp(1500, 860, slide) : lerp(-220, 420, slide), 292, 88, '#fff', 'center', 16);
 }
 
@@ -1861,7 +1510,7 @@ const ROSTER = ['nagi', 'brann'];
 const pick = { side: 0, chosen: ['nagi', 'brann'], show: [] };
 function showcase(side) {
   const f = makeFighter(pick.chosen[side], 0, side ? -1 : 1); f.alt = side === 1 && pick.chosen[0] === pick.chosen[1];
-  animate(f); return f;
+  animate(f); f.anim.blink = side ? 55 : 90; return f;
 }
 function changePick(d) {
   const i = (ROSTER.indexOf(pick.chosen[pick.side]) + d + ROSTER.length) % ROSTER.length;
@@ -1875,7 +1524,7 @@ function confirmPick() {
 function stepUi() {
   ui.t++;
   if (ui.top && ui.top.id === 'select') {
-    for (const f of pick.show) { f.t++; animate(f); }
+    for (const f of pick.show) { f.t++; animate(f); f.view = lerp(f.view ?? STUDIO.stand.yaw, f.state === 'win' ? STUDIO.stand.chosen : STUDIO.stand.yaw, 0.12); if (gl) inStudio(f, f.view, ui.t, () => stepCloth(f)); }
     if (pick.side === 2 && --pick.wait <= 0) { game.picks = [...pick.chosen]; game.mode = game.nextMode; startMatch(); }
   }
 }
@@ -1978,7 +1627,7 @@ function drawControls(m, items) {
 function drawSelect() {
   ctx.fillStyle = '#1a0c30'; ctx.fillRect(0, 0, 1280, 720);
   pick.show.forEach((f, i) => {
-    const L = lookOf(f), live = pick.side === i, done = pick.side > i, d = i ? -1 : 1;
+    const L = lookOf(f), live = pick.side === i, done = pick.side > i;
     // no masks here: the right half simply covers the left one, and its stripes start at the dividing line
     const edge = y => 696 - y / 6, half = () => { ctx.beginPath(); ctx.moveTo(696, 0); ctx.lineTo(1280, 0); ctx.lineTo(1280, 720); ctx.lineTo(576, 720); ctx.fill(); };
     ctx.fillStyle = L.dark; if (i) half(); else ctx.fillRect(0, 0, 700, 720);
@@ -1989,8 +1638,8 @@ function drawSelect() {
     }
     ctx.globalAlpha = 1; ctx.save();
     text(f.cfg.name, i ? 1240 : 40, 590, 150, 'rgba(255,255,255,.16)', i ? 'right' : 'left');
-    ctx.translate(i ? 960 : 310, 560); ctx.scale(2.55 * d, 2.55); light = [-3.6 * d, -3.6];
-    drawBody(f, f.anim.pose, 1, f.state === 'win' ? 'happy' : f.anim.blink < 0 ? 'blink' : 'calm', L);
+    f.mood = f.state === 'win' ? 'happy' : f.anim.blink < 0 ? 'blink' : 'calm';
+    inStudio(f, f.view ?? STUDIO.stand.yaw, ui.t, () => photo(f, { yaw: f.view ?? STUDIO.stand.yaw, pitch: STUDIO.stand.pitch }, [0, 100, 0], STUDIO.stand.tall, 700, 640, 350, 306))(i ? 610 : -40, 0);
     ctx.restore();
     if (!live && !done) { ctx.fillStyle = 'rgba(20,9,38,.55)'; half(); }
     const x = i ? 1236 : 44, al = i ? 'right' : 'left', who = i === 0 ? 'PLAYER 1' : game.nextMode === '2p' ? 'PLAYER 2' : game.nextMode === 'training' ? 'DUMMY' : 'CPU';
@@ -2004,20 +1653,19 @@ function drawSelect() {
     slab(430, 78, 420, 52, '#ffcb3f', 6); text(msg, 648, 105, 34, INK, 'center');
     ROSTER.forEach((id, i) => {
       const x = 545 + i * 110 - 4, y = 596, on = pick.chosen[pick.side] === id, L = LOOKS[id][0];
-      slab(x, y, 84, 84, on ? '#ffcb3f' : INK, 6, 0); slab(x + 7, y + 7, 70, 70, L.dark, 0, 0); drawFace(id, false, x + 42, y + 44, 1.35, 70); ui.hits.push({ x, y, w: 84, h: 84, pick: id });
+      slab(x, y, 84, 84, on ? '#ffcb3f' : INK, 6, 0); slab(x + 7, y + 7, 70, 70, L.dark, 0, 0); drawFace(id, false, x + 42, y + 42, 70); ui.hits.push({ x, y, w: 84, h: 84, pick: id });
     });
     text('◀', 516, 640, 34, '#fff', 'center', 8); text('▶', 764, 640, 34, '#fff', 'center', 8);
   }
 }
 /* Head only, kept as a picture because it never changes. */
-const faces = {};
-function drawFace(id, alt, x, y, z, size) {
-  const key = [id, alt, z, size, scale].join();
+const faces = {}, FACING = { hd: 0.05, h1y: -60, h2y: -60 };
+function drawFace(id, alt, x, y, size) {
+  const key = [id, alt, size, scale].join();
   if (!faces[key]) {
     const c = faces[key] = document.createElement('canvas'), keep = ctx; c.width = c.height = Math.ceil(size * scale);
-    const f = makeFighter(id, 0, 1); f.alt = alt; animate(f); const pose = full(id, { hd: 0.05, h1y: -60, h2y: -60 }), s = solve(id, pose);
-    ctx = c.getContext('2d'); ctx.setTransform(scale * z, 0, 0, scale * z, (size / 2 - s.head[0] * z) * scale, (size / 2 + 2 - s.head[1] * z) * scale); light = [-3.6, -3.6];
-    drawBody(f, pose, 1, 'calm', lookOf(f)); ctx = keep;
+    ctx = c.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    headshot('button', { id, alt }, 1, FACING, 'calm', size, size, size / 2, size * 0.56, 2)(0, 0); ctx = keep;
   }
   ctx.drawImage(faces[key], x - size / 2, y - size / 2, size, size);
 }
@@ -2039,19 +1687,18 @@ function sprite(key, x, y, w, h, paint) {
 const FLAME_FRAMES = 16;                  // flames are a loop of 16 pictures
 /* Portrait in a shard-shaped frame. It reacts to the fight; every version is painted once and kept. */
 const FRAME = [[16, 26], [126, 10], [143, 116], [78, 151], [10, 122]];
-function portrait(f, mood, danger) {
-  const key = ['hud', f.id, f.alt, mood, danger, scale].join();
+function portrait(f, mood, danger, side) {
+  const key = ['hud', f.id, f.alt, mood, danger, side, scale].join();
   if (!faces[key]) {
-    const c = faces[key] = document.createElement('canvas'), keep = ctx, L = lookOf(f), z = 2.35;
+    const c = faces[key] = document.createElement('canvas'), keep = ctx, L = lookOf(f), m = MOODS.indexOf(mood), sheet = expressions(f, side);
     c.width = c.height = Math.ceil(165 * scale); ctx = c.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.lineJoin = 'round';
     const edge = () => { ctx.beginPath(); FRAME.forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); };
     ctx.save(); edge(); ctx.lineWidth = 24; ctx.strokeStyle = INK; ctx.stroke(); ctx.clip();
     ctx.fillStyle = danger ? '#7a0f33' : L.dark; ctx.fillRect(0, 0, 165, 165);
     ctx.fillStyle = danger ? '#ff3d5c' : L.main; ctx.beginPath();
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.moveTo(78, 84); ctx.lineTo(78 + Math.cos(a) * 160, 84 + Math.sin(a) * 160); ctx.lineTo(78 + Math.cos(a + 0.25) * 160, 84 + Math.sin(a + 0.25) * 160); } ctx.fill();
-    const g = makeFighter(f.id, 0, 1); g.alt = f.alt; if (mood === 'out') g.hp = 0; animate(g);
-    const pose = full(f.id, { hd: mood === 'hurt' || mood === 'out' ? -0.3 : 0.05, h1y: -60, h2y: -60 }), s = solve(f.id, pose);
-    ctx.translate(76 - s.head[0] * z, 86 - s.head[1] * z); ctx.scale(z, z); light = [-3.6, -3.6]; drawBody(g, pose, 1, mood, L); ctx.restore();
+    if (side) { ctx.translate(165, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(sheet, m % 3 * 165 * scale, (m / 3 | 0) * 165 * scale, 165 * scale, 165 * scale, 0, 0, 165, 165); ctx.restore();      // the right-hand bar is drawn mirrored, the face is not
     edge(); ctx.lineWidth = 14; ctx.strokeStyle = metal(8, 152, danger ? RUBY : GOLD); ctx.stroke();
     ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.stroke();
     ctx = keep;
@@ -2101,7 +1748,7 @@ function setSun(x, y, r, lit) {           // round marker: a sun, dark until the
 function drawSide(f, i) {
   const H = CONFIG.hud, t = game.clock, X = 150, W = 400, y = 24, h = 32, mx = x => i ? 1280 - x : x, al = i ? 'right' : 'left';
   const n = Math.max(1, Math.ceil(f.hp / H.healthPerBar)), part = v => clamp((v - (n - 1) * H.healthPerBar) / H.healthPerBar, 0, 1), k = part(f.hp), tr = part(f.trail);
-  const danger = n === 1, full = f.energy >= CONFIG.energy.max, hurt = f.state === 'hit' && f.t < 9 && settings.shake ? (t % 2 ? 5 : -5) : 0;
+  const danger = inDanger(f), full = f.energy >= CONFIG.energy.max, hurt = f.state === 'hit' && f.t < 9 && settings.shake ? (t % 2 ? 5 : -5) : 0;
   const broke = watchBars(f, n), L = lookOf(f);
   ctx.save(); if (i) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
   // health
@@ -2143,7 +1790,7 @@ function drawSide(f, i) {
       ctx.fillStyle = L.main; flameShape(x, by + 12, 18, 62 * z, q + ph / 9); ctx.fillStyle = L.tip; flameShape(x, by + 12, 11, 42 * z, q + ph / 9);
     }
   });
-  ctx.drawImage(portrait(f, moodOf(f), danger), hurt, hurt * 0.6, 165, 165);
+  ctx.drawImage(portrait(f, moodOf(f), danger, i), hurt, hurt * 0.6, 165, 165);
   ctx.restore();
   if (n > 1) text(`×${n}`, mx(X + 26), y + h / 2 + 1, 29, '#fff', al, 8);
   text(f.cfg.name, mx(154), 118, 36, '#fff', al, 9);
@@ -2217,7 +1864,7 @@ const VIEW3D = {
   light: [-0.45, 0.8, 0.55], sun: [-0.20, 0.085, -1],
 };
 const canvas3 = document.getElementById('c3');
-const gl = canvas3.getContext('webgl2', { antialias: true, stencil: true, alpha: false, powerPreference: 'high-performance' });
+const gl = canvas3.getContext('webgl2', { antialias: true, stencil: true, alpha: true, powerPreference: 'high-performance' });
 const V = {
   add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
@@ -2994,7 +2641,7 @@ const CAST = {
 function setupCast() { for (const C of Object.values(CAST)) { C.mesh = C.build(); C.faces = C.looks.map(L => paintFaces(L, C.face, C.extra)); } }
 /* mode 0 = surface, 1 = outline, 2 = shadow. The bones are worked out once per picture. */
 function drawFighter3D(f, alpha, mode, use) {
-  const M = use(S3.skin), C = CAST[f.id], look = f.alt ? 1 : 0, mood = Math.max(0, MOODS.indexOf(moodOf(f)));
+  const M = use(S3.skin), C = CAST[f.id], look = f.alt ? 1 : 0, mood = Math.max(0, MOODS.indexOf(f.mood || moodOf(f)));
   if (mode === 0) { loadBones(f, alpha); f.bones3 = boneData.slice(); }
   C.names.forEach((n, i) => palData.set(rgb(C.looks[look].pal[n]), i * 3));
   gl.uniform4fv(M.uB, f.bones3); gl.uniform3fv(M.uPal, palData); gl.uniform1i(M.uMode, mode); gl.uniform1i(M.uFlash, f.flash > 0 ? 1 : 0);
@@ -3028,16 +2675,91 @@ function aimCamera() {
   const w = cam3.w / (1 + fx.zoom), h = w * 9 / 16, tan = Math.tan(VIEW3D.fov * Math.PI / 360), d = h / 2 / tan, s = settings.shake ? fx.shake : 0, t = game.clock, pull = clamp(fx.zoom * 3, 0, 0.6);
   const zoom = fx.zoomX ? ground(fx.zoomX) : [cam3.x, cam3.z], jolt = Math.sin(t * 2.4) * s;
   const at = [lerp(cam3.x, zoom[0], pull) + jolt * Math.cos(cam3.yaw), DEBUG.view ? DEBUG.view.y : h * 0.3 + Math.cos(t * 3.1) * s * 0.7, lerp(cam3.z, zoom[1], pull) - jolt * Math.sin(cam3.yaw)], cp = Math.cos(VIEW3D.pitch);
-  const free = DEBUG.view, back = free ? [Math.sin(free.yaw), 0, Math.cos(free.yaw)] : [Math.sin(cam3.yaw) * cp, Math.sin(VIEW3D.pitch), Math.cos(cam3.yaw) * cp], eye = V.add(at, V.mul(back, d)), R = V.norm(V.cross([0, 1, 0], back)), U = V.cross(back, R), near = 40, far = 22000;
+  const free = DEBUG.view, back = free ? [Math.sin(free.yaw), 0, Math.cos(free.yaw)] : [Math.sin(cam3.yaw) * cp, Math.sin(VIEW3D.pitch), Math.cos(cam3.yaw) * cp];
+  lookFrom(at, back, h, 16 / 9, 0, 0, 40); cam3.cut = d - 130;
+}
+/* Points the camera at `at` from the direction `back`, with `h` of the world visible top to bottom. (sx, sy): where `at` lands, -1 to 1. */
+function lookFrom(at, back, h, wide, sx, sy, near) {
+  const tan = Math.tan(VIEW3D.fov * Math.PI / 360), eye = V.add(at, V.mul(back, h / 2 / tan)), R = V.norm(V.cross([0, 1, 0], back)), U = V.cross(back, R), far = 22000;
   const view = new Float32Array([R[0], U[0], back[0], 0, R[1], U[1], back[1], 0, R[2], U[2], back[2], 0, -V.dot(R, eye), -V.dot(U, eye), -V.dot(back, eye), 1]);
-  const proj = new Float32Array([1 / (tan * 16 / 9), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
-  cam3.vp = mul4(proj, view); cam3.eye = eye; cam3.F = V.mul(back, -1); cam3.R = V.mul(R, tan * 16 / 9); cam3.U = V.mul(U, tan); cam3.px = 2 * tan / 720; cam3.cut = d - 130;
+  const proj = new Float32Array([1 / (tan * wide), 0, 0, 0, 0, 1 / tan, 0, 0, -sx, -sy, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+  cam3.vp = mul4(proj, view); cam3.eye = eye; cam3.F = V.mul(back, -1); cam3.R = V.mul(R, tan * wide); cam3.U = V.mul(U, tan); cam3.px = 2 * tan / 720;
 }
 /* World point -> place on the 1280x720 canvas. y is height above the roof. */
 function project(x, y, z = 0) {
   const m = cam3.vp, w = m[3] * x + m[7] * y + m[11] * z + m[15];
   return [640 + 640 * (m[0] * x + m[4] * y + m[8] * z + m[12]) / w, 360 - 360 * (m[1] * x + m[5] * y + m[9] * z + m[13]) / w];
 }
+/* ---------- Photo studio: the 3D fighters for portraits, close-ups and the select screen ----------
+   A picture is taken in a corner of the 3D canvas before the scene is drawn there, then copied to where it is needed. */
+const STUDIO = {                           // turn of the camera round the fighter (0 = side, 1.57 = front), world height per 100 picture units, and where the head sits
+  face:   { yaw: 0.98, pitch: 0.02, tall: { nagi: 42, brann: 55 }, up: { nagi: 16, brann: 15 } },
+  close:  { yaw: 0.86, pitch: -0.06, tall: { nagi: 24, brann: 31 }, up: { nagi: 14, brann: 13 } },
+  button: { yaw: 0.98, pitch: 0.02, tall: { nagi: 60, brann: 78 }, up: { nagi: 15, brann: 13 } },
+  stand:  { yaw: 0.62, chosen: 1.3, pitch: 0.03, tall: 252 },      // whole body: height of the picture
+};
+/* Runs fn with the fighter alone at the middle of an empty stage, seen from `yaw`. */
+function inStudio(f, yaw, clock, fn) {
+  const keep = { ...axis }, y = cam3.yaw, c = game.clock, fr = game.frozen;
+  Object.assign(axis, { th: 0, cx: 0, cz: 0, prev: { th: 0, cx: 0, cz: 0 } }); cam3.yaw = yaw * f.facing; game.clock = clock; game.frozen = true; turn3.set(f, f.facing > 0 ? 0 : Math.PI);
+  try { return fn(); } finally { Object.assign(axis, keep); cam3.yaw = y; game.clock = c; game.frozen = fr; }
+}
+const models = {};
+/* A fighter who only poses. Hair and cloth are left to settle once. */
+function model(use, f, facing, pose) {
+  const key = [use, f.id, f.alt, facing].join();
+  if (!models[key]) {
+    const g = models[key] = makeFighter(f.id, 0, facing); g.x = g.px = 0; g.alt = f.alt; animate(g); g.anim.pose = g.anim.prev = full(f.id, pose);
+    inStudio(g, STUDIO[use].yaw, 0, () => { for (let i = 0; i < 60; i++) { game.clock = i; stepCloth(g); } });
+  }
+  return models[key];
+}
+/* Takes the picture: `at` = roof-space point that lands on (ax, ay) of a w x h picture; `tall` = height seen over h; fine = extra sharpness.
+   Returns a function that draws it at (x, y). It must be used, or copied, before the next picture or scene. */
+function photo(f, { yaw, pitch }, at, tall, w, h, ax, ay, fine = 1, col = 0, row = 0, cols = 1, rows = 1) {
+  const res = Math.min(canvas3.width / w / cols, canvas3.height / h / rows, scale * fine), W = Math.floor(w * res), H = Math.floor(h * res), a = yaw * f.facing;
+  lookFrom(at, [Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch)], tall, w / h, ax / w * 2 - 1, 1 - ay / h * 2, 20);
+  cam3.px *= 720 / h; const q = VIEW3D.light, L = V.norm([q[0] * Math.cos(a) + q[2] * Math.sin(a), q[1], q[2] * Math.cos(a) - q[0] * Math.sin(a)]), use = M => shade(M, L, [0, 0, 0, -1]);      // the light turns with the camera
+  gl.viewport(col * W, row * H, W, H); gl.enable(gl.SCISSOR_TEST); gl.scissor(col * W, row * H, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); drawFighter3D(f, 1, 0, use); gl.cullFace(gl.FRONT); drawFighter3D(f, 1, 1, use); gl.cullFace(gl.BACK);
+  return (x, y) => { ctx.imageSmoothingQuality = 'high'; ctx.drawImage(canvas3, 0, canvas3.height - H * rows, W * cols, H * rows, x, y, w * cols, h * rows); };
+}
+/* Head and shoulders; the head's middle lands on (ax, ay). */
+function headshot(use, f, facing, pose, mood, w, h, ax, ay, fine, nod = 0, clock = 60, ...cell) {
+  const g = model(use, f, facing, pose), C = STUDIO[use]; g.mood = mood; g.anim.pose = g.anim.prev = full(f.id, { ...pose, hd: (pose.hd || 0) + nod });
+  return inStudio(g, C.yaw, clock, () => { if (clock !== 60 && g.clock !== clock) { g.clock = clock; stepCloth(g); } return photo(g, C, inBone(bones3D(g, 1)[NB.head], [0, C.up[f.id], 0]), C.tall[f.id] * h / 100, w, h, ax, ay, fine, ...cell); });
+}
+/* All six expressions in one picture, 3 x 2, so the 3D canvas is copied only once. */
+function expressions(f, side) {
+  const key = ['moods', f.id, f.alt, side, scale].join();
+  if (!faces[key]) {
+    const c = faces[key] = document.createElement('canvas'), keep = ctx; let put; c.width = Math.ceil(495 * scale); c.height = Math.ceil(330 * scale);
+    MOODS.forEach((m, i) => { put = headshot('face', f, side ? -1 : 1, FACING, m, 165, 165, side ? 87 : 78, 88, 2, m === 'hurt' || m === 'out' ? -0.35 : 0, 60, i % 3, 1 - (i / 3 | 0), 3, 2); });
+    ctx = c.getContext('2d', { willReadFrequently: true }); ctx.setTransform(scale, 0, 0, scale, 0, 0); put(0, 0); ctx = keep;
+  }
+  return faces[key];
+}
+const closeUp = document.createElement('canvas');      // the special move's close-up, retaken every picture
+const CLOSE = { w: 760, h: 430, x: 350, y: 226 };
+function shootCloseUp(cut) {
+  const f = game.fighters[cut.who], C = CLOSE, slide = 1 - (1 - clamp(cut.t / 12, 0, 1)) ** 3, keep = ctx;
+  const put = headshot('close', f, cut.who ? -1 : 1, POSES[f.id].portrait, cut.t > 12 ? 'fierce' : 'calm', C.w, C.h, cut.who ? C.w - C.x : C.x, C.y, 1, lerp(0.25, 0, slide), 100 + cut.t);
+  const W = Math.ceil(C.w * scale), H = Math.ceil(C.h * scale); if (closeUp.width !== W || closeUp.height !== H) { closeUp.width = W; closeUp.height = H; }
+  ctx = closeUp.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, C.w, C.h); put(0, 0); ctx = keep;
+}
+/* Pictures needed on top of the scene are taken before the scene; everything a match can need, as it loads. */
+let photographed = null;
+function takePhotos() {
+  if (!hudShown()) return;
+  const key = game.fighters.map(f => f.id + f.alt).join() + scale;
+  if (photographed !== key) {
+    photographed = key; game.fighters.forEach((f, i) => { for (const m of MOODS) for (const d of [false, true]) portrait(f, m, d, i); shootCloseUp({ who: i, t: 0 }); });
+    sharp.t = sharp.n = sharp.before = 0; sharp.last = -1e9;      // loading time says nothing about drawing speed
+  }
+  if (game.cutins[0] && !game.paused) shootCloseUp(game.cutins[0]);
+}
+const inDanger = f => f.hp <= CONFIG.hud.healthPerBar, hudShown = () => !game.demo && !(ui.top && ui.top.id === 'result');
+
 /* Runs flat drawing code that uses fight coordinates, placed and scaled as seen at (x, y). */
 function at3D(x, y, fn, side = 0) { flatAt(ground(x, side), axis.th, x, y, fn); }
 /* The same for a picture that stands on roof point G and faces along th. */
@@ -3068,15 +2790,18 @@ function setup3D() {
   S3.tvao = gl.createVertexArray(); S3.tb = gl.createBuffer(); gl.bindVertexArray(S3.tvao); gl.bindBuffer(gl.ARRAY_BUFFER, S3.tb); gl.bufferData(gl.ARRAY_BUFFER, trailData.byteLength, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
 }
+function shade(M, L, cut) {
+  gl.useProgram(M.p); gl.uniformMatrix4fv(M.uVP, false, cam3.vp); gl.uniform3fv(M.uL, L); gl.uniform3fv(M.uS, V.norm(VIEW3D.sun)); gl.uniform3fv(M.uEye, cam3.eye); gl.uniform4fv(M.uCut, cut); gl.uniform1f(M.uOut, VIEW3D.outline * cam3.px); return M;
+}
 function draw3D(alpha) {
   aimCamera();
   const L = V.norm(VIEW3D.light), S = V.norm(VIEW3D.sun), g = S3.live.limbs, F = cam3.F, cut = [F[0], 0, F[2], F[0] * cam3.eye[0] + F[2] * cam3.eye[2] + cam3.cut];   // anything nearer than this hides the fight
-  gl.viewport(0, 0, canvas3.width, canvas3.height); gl.clearColor(0.1, 0.05, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+  gl.viewport(0, 0, canvas3.width, canvas3.height); gl.clearColor(0.1, 0.05, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); gl.colorMask(true, true, true, false);      // the scene stays solid
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
   g.clear(); game.fighters.forEach(f => { if (!f.anim) animate(f); });
   for (const x of AIR_UNITS) if (cam3.F[0] * x + cam3.F[2] * -190 > cut[3]) for (let q = 0; q < 4; q++) { const a = game.clock * 0.19 + x + q * Math.PI / 2; g.capsule([x, 46, -190], 5, [x + Math.cos(a) * 28, 46 + Math.sin(a) * 28, -190], 7, rgb('#d8a0bc')); }
   gl.bindBuffer(gl.ARRAY_BUFFER, S3.live.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.v, 0, g.n * LIMB_FLOATS);
-  const use = M => { gl.useProgram(M.p); gl.uniformMatrix4fv(M.uVP, false, cam3.vp); gl.uniform3fv(M.uL, L); gl.uniform3fv(M.uS, S); gl.uniform3fv(M.uEye, cam3.eye); gl.uniform4fv(M.uCut, M === S3.limb ? [0, 0, 0, -1] : cut); /* fighters are never left out */ gl.uniform1f(M.uOut, VIEW3D.outline * cam3.px); return M; };
+  const use = M => shade(M, L, M === S3.limb ? [0, 0, 0, -1] : cut);      // fighters are never left out
   // nearest things first, so hidden pixels are skipped; mode 0 = surface, 1 = outline, 2 = shadow
   const limb = use(S3.limb); gl.uniform1i(limb.uMode, 0); drawLimbs(S3.live, g.n); gl.uniform1i(limb.uMode, 1); gl.cullFace(gl.FRONT); drawLimbs(S3.live, g.n);
   for (const f of game.fighters) { gl.cullFace(gl.BACK); drawFighter3D(f, alpha, 0, use); gl.cullFace(gl.FRONT); drawFighter3D(f, alpha, 1, use); }
@@ -3090,9 +2815,10 @@ function draw3D(alpha) {
   for (const f of game.fighters) drawFighter3D(f, alpha, 2, use); gl.disable(gl.STENCIL_TEST);
   trailN = 0; game.fighters.forEach(addTrail);
   if (trailN) { gl.useProgram(S3.trail.p); gl.uniformMatrix4fv(S3.trail.uVP, false, cam3.vp); gl.bindVertexArray(S3.tvao); gl.bindBuffer(gl.ARRAY_BUFFER, S3.tb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailData, 0, trailN * 7); gl.drawArrays(gl.TRIANGLES, 0, trailN); }
-  gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
 }
 function drawScene(alpha) {
+  takePhotos();
   draw3D(alpha);
   const F = CONFIG.stage.floorY;
   for (const p of fx.parts) at3D(p.x, p.y, () => drawPart(p), p.z);
@@ -3109,7 +2835,7 @@ function drawScene(alpha) {
     if (fx.lines > 0) { const [X, Z] = ground(fx.zoomX), p = project(X, F - fx.zoomY, Z); speedLines(clamp(p[0], 200, 1080), clamp(p[1], 250, 520), fx.lines / 24 + 0.25, fx.lineColor); }
     if (fx.flash > 2) { ctx.fillStyle = `rgba(255,255,255,${(fx.flash - 2) * 0.13})`; ctx.fillRect(0, 0, 1280, 720); }
   }
-  if (!game.demo && !(ui.top && ui.top.id === 'result')) drawHud();
+  if (hudShown()) drawHud();
 }
 function render(alpha) {
   if (game.paused) alpha = 1;
