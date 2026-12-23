@@ -1,0 +1,126 @@
+// node test.js            rules
+// node test.js menu         every menu, driven by key presses
+// node test.js walls nagi   thousands of random wall combos (nagi or brann)
+// node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each
+// node test.js cpu nagi brann hard hard 60   CPU against CPU, 60 matches
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const src=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
+const ctx2d=new Proxy({},{get:(o,k)=>k in o?o[k]:()=>({addColorStop(){}}),set:(o,k,v)=>(o[k]=v,true)});
+class Path2D{};for(const k of ['moveTo','lineTo','arc','ellipse','quadraticCurveTo','bezierCurveTo','closePath','addPath'])Path2D.prototype[k]=(...a)=>{if(a.some(v=>typeof v==='number'&&!isFinite(v)))throw Error('bad number in '+k)};
+const on={};
+const env={Path2D,document:{createElement:()=>({getContext:()=>ctx2d}),getElementById:()=>({style:{},getContext:()=>ctx2d})},addEventListener(n,f){(on[n]=on[n]||[]).push(f)},requestAnimationFrame(){},
+  performance,navigator:{},innerWidth:1280,innerHeight:720,devicePixelRatio:1,console,Math,setTimeout};
+env.window=env;vm.createContext(env);
+vm.runInContext(src+';Object.assign(globalThis,{game,pads,tick,newMatch,CONFIG,render,advance,stepFx,ui,fx,pick,settings,closeMenus})',env);
+const {game:G,pads,tick,newMatch,CONFIG,render,advance,stepFx,ui,fx,pick,settings}=env;
+if(process.env.TUNE)new Function('C',process.env.TUNE)(CONFIG);
+const [part='rules',...arg]=process.argv.slice(2);G.mode='2p';
+if(part!=='menu'){env.closeMenus();G.demo=false}   // the page opens on the title menu
+if(part==='walls'||part==='cpu')env.animate=()=>{};   // rules only: animation never affects the fight
+const T=(n=1)=>{while(n--)tick()},A=()=>G.fighters[0],B=()=>G.fighters[1];
+const fresh=(gap,picks=['nagi','brann'])=>{G.picks=[...picks];pads.forEach(p=>p.clear());newMatch();T(CONFIG.match.introFrames);if(gap){A().x=900-gap/2;B().x=900+gap/2}};
+const tap=(p,a)=>{pads[p].press(a);pads[p].release(a)};
+const other=id=>id==='nagi'?'brann':'nagi';
+let fails=0;const ok=(name,c,info='')=>{if(!c)fails++;console.log((c?'PASS ':'FAIL ')+name+(info!==''?'  '+JSON.stringify(info):''))};
+
+if(part==='rules'){
+for(const id of ['nagi','brann']){
+  const p=[id,'brann'],c=CONFIG.fighters[id];
+  fresh(0,p);let x=A().x;pads[0].press('right');T(20);pads[0].release('right');ok(id+' runs',Math.abs(A().x-x-20*c.runSpeed)<1,A().x-x);
+  fresh(0,p);pads[0].press('left');T(250);ok(id+' stops at wall',A().x===50);
+  const jump=d=>{fresh(0,p);tap(0,'up');let m=0,n=0,done=0;do{T();n++;m=Math.min(m,A().y);if(d&&!done&&A().vy>0){tap(0,'up');done=1}}while(!A().grounded&&n<200);return[Math.round(-m),n]};
+  const j=jump(0),dj=jump(1);ok(id+' double jump higher',dj[0]>j[0]+80,{jump:j,double:dj});
+  fresh(0,p);tap(0,'up');T(5);tap(0,'up');T(3);tap(0,'up');T(3);ok(id+' no triple jump',A().airJumps===0);
+  fresh(0,p);x=A().x;pads[0].press('left');tap(0,'dash');T(8);ok(id+' dashes in held direction',A().x<x&&A().state==='dash',Math.round(A().x-x));
+  fresh(0,p);tap(0,'up');T(12);tap(0,'dash');T(2);ok(id+' air dash matches config',(A().state==='dash')===!!c.airDashes);
+}
+for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
+  fresh(95,[id,id==='nagi'?'brann':'nagi']);const m=CONFIG.fighters[id].attacks[mv],hp=B().hp;tap(0,mv);
+  let hit=0,hits=0,ph=hp,fa=0,fb=0;for(let n=1;n<260&&!(fa&&fb);n++){T();if(B().hp<ph){hits++;ph=B().hp;hit=hit||n}if(hit){if(!fa&&A().state!=='attack')fa=n;if(!fb&&B().state==='idle')fb=n}}
+  ok(`${id} ${mv}: one hit, right damage, right frame`,hits===1&&hp-ph===m.damage&&hit===m.startup+1,{frame:hit,dmg:hp-ph,advantage:fb-fa});
+}
+for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
+  fresh(110,[id,'brann']);tap(0,'up');T(20);A().vx=0;const hp=B().hp;tap(0,mv);T(30);ok(`${id} air ${mv} connects`,B().hp<hp,hp-B().hp);
+}
+fresh(420);tap(0,'heavy');T(60);ok('far attack misses',B().hp===B().cfg.health);
+fresh(95);A().x=950;B().x=850;tap(0,'light');T(30);ok('attacks work facing left',B().hp<B().cfg.health&&B().x<850);
+fresh(95,['nagi','nagi']);tap(0,'light');tap(1,'light');T(6);ok('same-frame hits trade',[A(),B()].every(f=>f.hp===f.cfg.health-42));
+for(const [wait,want] of [[11,true],[6,false]]){fresh(420);tap(0,'light');T(wait);tap(0,'light');T(8);ok(want?'press late in recovery is buffered':'press too early is dropped',(A().state==='attack'&&A().t<8)===want&&(want||A().state==='attack'),A().state+' '+A().t)}
+fresh(95,['brann','nagi']);tap(0,'heavy');T(60);ok('brann heavy launches',B().state==='hit'||B().state==='down');const hp0=B().hp;let g=0;while(B().state!=='idle'&&g++<300){tap(0,'light');T()}ok('no damage while down',B().hp===hp0&&B().state==='idle',{hp:B().hp,hp0});
+fresh(95);for(let r=1;r<=2;r++){A().x=850;B().x=945;B().hp=1;tap(0,'light');let i=0;while(G.phase==='fight'&&i++<60)T();ok(`round ${r} K.O. counted`,G.message==='K.O.'&&G.wins[0]===r);T(120);ok(' winner poses, loser stays down',A().state==='win'&&B().state==='down');T(60+CONFIG.match.introFrames)}
+ok('match ends at 2 wins',G.phase==='matchEnd');
+fresh();G.timer=3;A().hp-=100;T(5);ok('time up: more health wins',G.message==='TIME UP'&&G.roundWinner===1);
+fresh();G.timer=3;T(5);ok('time up: equal is a draw',G.message==='DRAW'&&G.wins.join()==='0,0');
+fresh();let n=0;while(G.phase==='fight'){T();n++}ok('round is 60 s',n===3600,n);
+
+// ---- milestone 2 ----
+// press each button as soon as the previous attack has connected
+function string(id,seq,def=other(id),gap=95,hold){fresh(gap,[id,def]);if(hold)pads[1].press('down');const names=[];let i=0,max=0,last=-1;
+  for(let n=0;n<420;n++){const f=A();if(f.state==='attack'&&f.attackId!==last){last=f.attackId;names.push(f.moveName)}
+    const ready=i===0||(f.state==='attack'&&f.connected&&f._u!==last)||(seq[i-1]==='up'&&f.state==='jump'&&f.t>=1);
+    if(i<seq.length&&ready){f._u=last;tap(0,seq[i++])}
+    T();max=Math.max(max,B().comboHits);if(i>=seq.length&&B().grounded&&B().state!=='hit'&&B().state!=='down'&&f.state!=='attack')break}
+  return{names,max,dmg:B().cfg.health-B().hp}}
+for(const id of ['nagi','brann'])for(const def of ['nagi','brann']){
+  let c=string(id,['light','light','light'],def);ok(`${id} 3-hit combo on ${def}`,c.max===3&&c.names.join()==='light,light2,light3',c);
+  c=string(id,['light','light','heavy','up','light','light','heavy'],def);ok(`${id} launcher + air combo on ${def}`,c.max===6,c);
+}
+for(const id of ['nagi','brann']){
+  let c=string(id,['light','light','light'],other(id),95,true);ok(id+' combo is blocked, chip only',c.max===0&&c.dmg>0&&c.dmg<40,c.dmg);
+  fresh(95,[id,other(id)]);T(5);pads[1].press('down');T(3);B().hp=1;tap(0,'heavy');T(40);ok(id+' chip cannot K.O.',B().hp===1&&G.phase==='fight');
+  fresh(95,[id,other(id)]);tap(0,'special');T(3);ok(id+' special needs full energy',A().state!=='attack'&&!G.cutins.length);
+  for(const block of [0,1]){fresh(110,[id,other(id)]);if(block)pads[1].press('down');A().energy=100;tap(0,'special');T(2);const t0=G.timer,x0=B().x;const froze=G.cutins.length===1;T(40);const still=G.timer===t0&&B().x===x0&&G.cutins.length===1;T(180);
+    ok(`${id} special ${block?'blocked':'hits'}, cut-in freezes fight`,froze&&still&&A().energy<30&&!G.cutins.length&&(block?B().hp>B().cfg.health*.85:B().cfg.health-B().hp>=280),{dmg:B().cfg.health-B().hp,energyLeft:Math.round(A().energy)});}
+  fresh(95,[id,other(id)]);A().energy=100;tap(0,'light');let n=0;while(!A().connected&&n++<40)T();tap(0,'special');T(200);ok(id+' light cancels into special',B().cfg.health-B().hp>200,B().cfg.health-B().hp);
+}
+fresh(95);const e0=A().energy;tap(0,'heavy');T(30);ok('energy rises for both on a hit',A().energy>e0&&B().energy>0&&A().energy>B().energy,[A().energy,B().energy]);
+fresh();pads[1].press('down');T(5);ok('block state while held',B().state==='block');pads[1].release('down');T(2);ok('block ends on release',B().state==='idle');
+fresh(95);A().energy=B().energy=100;tap(0,'special');tap(1,'special');T(1);ok('both specials at once: two cut-ins in turn',G.cutins.length===2);T(300);ok(' and the fight goes on',!G.cutins.length);
+fresh(95);A().energy=60;B().hp=1;tap(0,'light');T(260);ok('energy carries into round 2',G.round===2&&A().energy>=60,A().energy);
+G.mode='training';fresh(95);G.mode='training';tap(0,'heavy');T(100);ok('training refills health, stops clock',B().hp===B().cfg.health&&G.timer===3600);
+for(const m of ['easy','normal','hard']){G.mode=m;fresh();pads[1].press('left');let acted=0,low=1e9;for(let i=0;i<900;i++){T();low=Math.min(low,A().hp);if(B().state==='attack')acted=1}ok('CPU '+m+' attacks an idle player',acted&&low<A().cfg.health,low)}
+G.mode='2p';render(1);
+}
+if(part==='menu'){
+const key=(c,up=1)=>{const e={code:c,key:c.replace('Key','').toLowerCase(),preventDefault(){}};on.keydown.forEach(f=>f(e));if(up)on.keyup.forEach(f=>f(e))};
+const adv=(n=1)=>{while(n--)advance();render(1)},top=()=>ui.top&&ui.top.id;
+adv(900);ok('title menu with a demo fight behind it',top()==='main'&&G.demo&&G.cpu.join()==='normal,normal'&&G.frame>500);
+key('ArrowUp');adv();ok('up from the first line wraps to the last',ui.top.index===4);key('ArrowDown');
+key('Enter');ok('versus CPU asks for a level',top()==='level');ui.top.index=0;key('ArrowDown');key('ArrowDown');key('Enter');ok('then fighter select',top()==='select'&&settings.level==='hard');adv(5);
+key('ArrowRight');adv();const p1=pick.chosen[0];key('Enter');adv(3);key('Escape');ok('back returns to player 1',pick.side===0&&top()==='select');key('Enter');adv(3);
+while(pick.chosen[1]!==p1)key('ArrowRight');key('Enter');adv(45);ok('mirror match starts on hard with second outfit',!ui.top&&!G.demo&&G.cpu.join()===',hard'&&G.fighters[1].alt&&G.picks.join()===[p1,p1].join(),G.picks);
+adv(100);key('Escape');const t=G.timer;adv(60);ok('Escape pauses',top()==='pause'&&G.timer===t);key('KeyN');ok('N advances one frame',G.timer===t-1&&ui.peek);key('KeyX');ok('another key brings the menu back',!ui.peek&&top()==='pause');
+key('KeyB');ok('B shows hitboxes while paused',G.showBoxes);adv();key('KeyB');
+key('ArrowDown');key('ArrowDown');key('Enter');ok('controls open from pause',top()==='controls');adv();key('Escape');ok(' and close back to pause',top()==='pause');
+key('ArrowDown');key('Enter');ok('options',top()==='options');const m=settings.music;key('ArrowDown');key('ArrowRight');adv();ok(' music toggles',settings.music===!m);key('ArrowLeft');key('Escape');key('KeyP');ok('P resumes',!ui.top&&!G.paused);
+adv(5);on.blur.forEach(f=>f());ok('leaving the window pauses',top()==='pause');key('Escape');adv(2);
+for(let r=0;r<2;r++){let g=0;while(G.phase!=='fight'&&g++<600)adv();G.fighters[1].hp=1;G.fighters[0].x=900;G.fighters[1].x=990;G.fighters[1].invuln=0;G.fighters[1].state='idle';G.fighters[0].state='idle';G.cpu=[null,null];pads[1].clear();key('KeyF');g=0;while(G.phase==='fight'&&g++<200)adv();if(!r)ok('K.O. runs in slow motion',G.slow>40,G.slow);g=0;while(G.phase==='roundEnd'&&g++<600)adv()}
+adv(3);ok('result menu after the match',top()==='result'&&G.wins[0]===2,G.wins);key('Enter');adv(2);ok('rematch',!ui.top&&G.wins.join()==='0,0'&&G.cpu[1]==='hard');
+key('Escape');ui.top.index=4;key('Enter');adv(5);ok('quit to title',top()==='main'&&G.demo);
+key('ArrowDown');key('Enter');key('Enter');adv(2);key('Enter');adv(45);ok('two players: no CPU',!ui.top&&G.mode==='2p'&&G.cpu.every(c=>!c));
+adv(90);const e={code:'Numpad1',key:'1',preventDefault(){}};on.keydown.forEach(f=>f(e));adv(2);ok('player 2 number pad works',G.fighters[1].state==='attack');
+adv(60);let worst=0;for(let i=0;i<400;i++){for(const f of G.fighters)f.energy=100;key(['KeyT','KeyO','KeyG','KeyL','KeyF','KeyK'][i%6]);adv(4);worst=Math.max(worst,fx.parts.length)}ok('effects stay within their limit',worst<=260,worst);
+}
+if(part==='walls'){
+// strongest scripted damage, and can a combo at the wall go on forever?
+for(const id of [arg[0]||'nagi']){let worst=0,hits=0;for(let k=0;k<3000;k++){fresh(95,[id,other(id)]);const far=1750;B().x=far;A().x=far-90;B().energy=0;tap(0,'light');
+   for(let n=0;n<360;n++){if(n%3===0)tap(0,['light','light','heavy','up','dash'][Math.random()*5|0]);T();worst=Math.max(worst,B().comboDamage/B().cfg.health);hits=Math.max(hits,B().comboHits);if(B().state==='down'||G.phase!=='fight')break}}
+  ok(id+' random wall combos stay finite, under 50% health',worst<.5&&hits<20,{worst:+worst.toFixed(2),hits})}
+}
+if(part==='fuzz'){
+let bad=0,ov=0,st={};const frames=+arg[1]||100000;const acts=['left','right','up','down','light','heavy','dash','special'];
+const p=[['nagi','brann'],['brann','nagi'],['nagi','nagi'],['brann','brann']][+arg[0]||0];fresh(0,p);for(let i=0;i<frames;i++){
+  for(const q of pads){const a=acts[Math.random()*8|0];Math.random()<.5?q.press(a):q.release(a)}
+  if(G.phase==='matchEnd')newMatch();T();stepFx();if(i%200===0)render(.5);
+  for(const f of G.fighters){st[f.state==='attack'?f.moveName:f.state]=1;if(!isFinite(f.x+f.y+f.vx+f.vy+f.hp+f.energy)||f.x<50||f.x>1750||f.y>0||f.hp<0||f.energy<0||f.energy>100||(f.t>400&&!['idle','win','down','run','block'].includes(f.state)))bad++}}
+ok('fuzz '+p+': '+frames+' frames',!bad,{bad,seen:Object.keys(st).length+' states/moves'});
+}
+if(part==='cpu'){
+const [ida,idb,la,lb,count]=arg;let w=[0,0],hits=[0,0],best=[0,0],sp=[0,0],blocks=[0,0],ko=0,rounds=0,time=0,ph='';
+G.picks=[ida,idb];newMatch();G.cpu=[la,lb];let done=0,ids=[0,0];
+while(done<+count){T();G.fighters.forEach((f,i)=>{best[i]=Math.max(best[i],G.fighters[1-i].comboHits);if(f.state==='attack'&&f.attackId!==ids[i]){ids[i]=f.attackId;hits[i]++;if(f.moveName==='special')sp[i]++}if(f.state==='block'&&f.t===0&&f.stun>0)blocks[i]++});
+  if(G.phase==='roundEnd'&&ph!=='roundEnd'){rounds++;if(G.message.includes('K.O.'))ko++;time+=60-G.timer/60}
+  ph=G.phase;if(ph==='matchEnd'){w[G.wins[0]>G.wins[1]?0:1]++;done++;newMatch();G.cpu=[la,lb]}}
+console.log(`${ida} ${la} vs ${idb} ${lb}: wins ${w.join('-')} | avg round ${(time/rounds).toFixed(0)}s, K.O. ${(100*ko/rounds).toFixed(0)}% | per round attacks ${hits.map(x=>(x/rounds).toFixed(0))} blocks ${blocks.map(x=>(x/rounds).toFixed(1))} specials ${sp.map(x=>(x/rounds).toFixed(1))} | longest combo ${best}`);
+}
+if(part!=='cpu')console.log(fails?`\n${fails} FAILED`:'\nALL PASSED');process.exit(fails?1:0);

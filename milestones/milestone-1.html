@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nagi vs Brann</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0818;overflow:hidden}
+  canvas{position:fixed;inset:0;margin:auto;display:block}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Fighting game"></canvas>
+<script>
+'use strict';
+/* =====================================================================
+   CONFIG - everything you might want to tune.
+   Time      : frames (60 = 1 second)
+   Distance  : pixels in a 1280x720 view;  speed: pixels per frame
+   Hitbox    : x = start of the box in front of the fighter's centre,
+               y = bottom of the box above the feet, w/h = size
+   Attack    : startup (no hit yet) -> active (can hit) -> recovery
+   knock     : x = push away, y = upward launch (y > 0 knocks down)
+   ===================================================================== */
+const CONFIG = {
+  match: { roundSeconds: 60, roundsToWin: 2, introFrames: 80, roundEndFrames: 170 },
+  stage: { width: 1800, floorY: 580, wallPad: 50, startGap: 420, maxDistance: 1120 },
+  physics: { gravity: 0.85, maxFall: 22, groundFriction: 0.80, hitFriction: 0.88 },
+  rules: {
+    inputBuffer: 7,        // a press is remembered this long
+    airHitPop: 7,          // small upward bounce when hit in the air
+    knockdownFrames: 34, getupFrames: 18, wakeupInvuln: 14,
+    landFrames: 3, airAttackLandFrames: 7,
+    wallPushback: 0.8,     // share of knockback given to the attacker at a wall
+  },
+  fighters: {
+    nagi: {
+      name: 'NAGI', color: '#1fd6b8', dark: '#0c7f78',
+      health: 950, runSpeed: 7.2, airSpeed: 6.4, airAccel: 0.55,
+      jump: 17, airJump: 15, airJumps: 1, airDashes: 1,
+      dash: { speed: 17, frames: 11, cancelFrom: 6 },
+      push: { w: 52, h: 150 }, hurt: { w: 62, h: 164 },
+      attacks: {
+        light:    { startup: 4,  active: 3, recovery: 9,  damage: 42,  stun: 15, hitstop: 5,  knock: { x: 5,  y: 0 },  lunge: 2.5, box: { x: 18, y: 82,  w: 104, h: 38 } },
+        heavy:    { startup: 10, active: 4, recovery: 18, damage: 92,  stun: 24, hitstop: 9,  knock: { x: 12, y: 0 },  lunge: 4.5, box: { x: 14, y: 40,  w: 142, h: 92 } },
+        airLight: { startup: 4,  active: 5, recovery: 9,  damage: 38,  stun: 16, hitstop: 5,  knock: { x: 5,  y: 0 },  lunge: 0,   box: { x: 6,  y: 44,  w: 104, h: 62 } },
+        airHeavy: { startup: 8,  active: 5, recovery: 15, damage: 80,  stun: 22, hitstop: 8,  knock: { x: 9,  y: 0 },  lunge: 0,   box: { x: 0,  y: 6,   w: 118, h: 104 } },
+      },
+    },
+    brann: {
+      name: 'BRANN', color: '#ff6a2b', dark: '#a82a1b',
+      health: 1150, runSpeed: 5.0, airSpeed: 4.8, airAccel: 0.35,
+      jump: 16.5, airJump: 14, airJumps: 1, airDashes: 0,
+      dash: { speed: 13, frames: 17, cancelFrom: 10 },
+      push: { w: 84, h: 178 }, hurt: { w: 98, h: 192 },
+      attacks: {
+        light:    { startup: 8,  active: 4, recovery: 13, damage: 66,  stun: 20, hitstop: 7,  knock: { x: 7,  y: 0 },  lunge: 2,   box: { x: 28, y: 104, w: 96,  h: 46 } },
+        heavy:    { startup: 19, active: 5, recovery: 26, damage: 168, stun: 30, hitstop: 13, knock: { x: 13, y: 11 }, lunge: 4,   box: { x: 22, y: 48,  w: 128, h: 100 } },
+        airLight: { startup: 7,  active: 5, recovery: 12, damage: 60,  stun: 20, hitstop: 7,  knock: { x: 6,  y: 0 },  lunge: 0,   box: { x: 12, y: 40,  w: 92,  h: 70 } },
+        airHeavy: { startup: 14, active: 6, recovery: 20, damage: 135, stun: 28, hitstop: 11, knock: { x: 10, y: 8 },  lunge: 0,   box: { x: 0,  y: -10, w: 116, h: 110 } },
+      },
+    },
+  },
+};
+
+/* ---------- Keys. Physical positions, so AZERTY uses ZQSD by itself ---------- */
+const KEYS = [
+  { left:['KeyA'], right:['KeyD'], up:['KeyW'], light:['KeyF'], heavy:['KeyG'], dash:['KeyH'] },
+  { left:['ArrowLeft'], right:['ArrowRight'], up:['ArrowUp'],
+    light:['KeyK','Numpad1'], heavy:['KeyL','Numpad2'], dash:['Semicolon','Numpad3'] },
+];
+const SYSTEM_KEYS = { boxes:'KeyB', pause:'KeyP', step:'KeyN', swap:'KeyC', restart:'Backspace', confirm:'Enter' };
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+class Pad {
+  constructor() { this.held = {}; this.buf = {}; }
+  press(a)   { this.held[a] = true; this.buf[a] = CONFIG.rules.inputBuffer; }
+  release(a) { this.held[a] = false; }
+  take(a)    { if (this.buf[a] > 0) { this.buf[a] = 0; return true; } return false; }
+  tick()     { for (const a in this.buf) if (this.buf[a] > 0) this.buf[a]--; }
+  clear()    { this.held = {}; this.buf = {}; }
+  get dir()  { return (this.held.right ? 1 : 0) - (this.held.left ? 1 : 0); }
+}
+const pads = [new Pad(), new Pad()];
+const NO_INPUT = new Pad();
+const keysDown = new Set();
+const keyLabels = { ArrowLeft:'←', ArrowRight:'→', ArrowUp:'↑' };
+
+function eachBinding(code, fn) {
+  KEYS.forEach((map, p) => { for (const a in map) if (map[a].includes(code)) fn(pads[p], a, map[a]); });
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length === 1 && e.key !== ' ' && !e.code.startsWith('Numpad')) keyLabels[e.code] = e.key.toUpperCase();
+  let used = Object.values(SYSTEM_KEYS).includes(e.code);
+  eachBinding(e.code, () => { used = true; });
+  if (used) e.preventDefault();
+  if (e.repeat) return;
+  keysDown.add(e.code);
+  if (!game.paused) eachBinding(e.code, (pad, a) => pad.press(a));
+  if (e.code === SYSTEM_KEYS.boxes) game.showBoxes = !game.showBoxes;
+  if (e.code === SYSTEM_KEYS.pause) setPaused(!game.paused);
+  if (e.code === SYSTEM_KEYS.step && game.paused) tick();
+  if (e.code === SYSTEM_KEYS.swap) { game.picks.reverse(); newMatch(); }
+  if (e.code === SYSTEM_KEYS.restart) newMatch();
+  if (e.code === SYSTEM_KEYS.confirm && game.phase === 'matchEnd') newMatch();
+});
+addEventListener('keyup', e => {
+  keysDown.delete(e.code);
+  eachBinding(e.code, (pad, a, codes) => { if (!codes.some(c => keysDown.has(c))) pad.release(a); });
+});
+addEventListener('blur', () => {
+  keysDown.clear(); pads.forEach(p => p.clear());
+  if (game.phase === 'fight') setPaused(true);
+});
+function setPaused(on) {
+  game.paused = on;
+  // Pick up keys that were pressed or released while paused.
+  if (!on) KEYS.forEach((map, p) => {
+    for (const a in map) pads[p].held[a] = map[a].some(c => keysDown.has(c));
+  });
+}
+if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+  navigator.keyboard.getLayoutMap().then(m => {
+    for (const [code, k] of m) if (k.length === 1 && !code.startsWith('Numpad')) keyLabels[code] = k.toUpperCase();
+  }).catch(() => {});
+}
+const label = code => keyLabels[code] || code.replace(/^Key|^Digit/, '').replace('Semicolon', ';');
+
+/* =====================================================================
+   FIGHTER
+   States: idle run jump land dash attack hit down getup win
+   x = world position, y = height (0 on the floor, negative = in the air)
+   ===================================================================== */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function makeFighter(id, x, facing) {
+  const cfg = CONFIG.fighters[id];
+  return { id, cfg, x, y: 0, px: x, py: 0, vx: 0, vy: 0, facing, grounded: true,
+    state: 'idle', t: 0, hp: cfg.health, trail: cfg.health, invuln: 0,
+    airJumps: 0, airDashes: 0, move: null, moveName: '', hasHit: false,
+    stun: 0, landLock: 0, dashDir: 1, runT: 0 };
+}
+function setState(f, s) { f.state = s; f.t = 0; }
+
+function startAttack(f, name) {
+  f.move = f.cfg.attacks[name]; f.moveName = name; f.hasHit = false;
+  setState(f, 'attack');
+}
+function tryAttack(f, pad) {
+  // Heavy first: if both keys are buffered the committed option wins.
+  if (pad.take('heavy')) { startAttack(f, f.grounded ? 'heavy' : 'airHeavy'); return true; }
+  if (pad.take('light')) { startAttack(f, f.grounded ? 'light' : 'airLight'); return true; }
+  return false;
+}
+function startDash(f, pad) {
+  f.dashDir = pad.dir || f.facing;
+  f.vy = 0;
+  setState(f, 'dash');
+}
+function faceOpponent(f, o) { if (o.x !== f.x) f.facing = o.x > f.x ? 1 : -1; }
+
+function attackPhase(f) {
+  if (f.state !== 'attack') return null;
+  const m = f.move;
+  return f.t < m.startup ? 'startup' : f.t < m.startup + m.active ? 'active' : 'recovery';
+}
+
+function updateFighter(f, o, pad) {
+  const c = f.cfg, R = CONFIG.rules, P = CONFIG.physics;
+  f.t++;
+  if (f.invuln > 0) f.invuln--;
+
+  switch (f.state) {
+    case 'idle': case 'run': {
+      faceOpponent(f, o);
+      if (tryAttack(f, pad)) break;
+      if (pad.take('dash')) { startDash(f, pad); break; }
+      if (pad.take('up')) {
+        f.vy = -c.jump; f.vx = pad.dir * c.airSpeed; f.grounded = false;
+        f.airJumps = c.airJumps; f.airDashes = c.airDashes;
+        setState(f, 'jump'); break;
+      }
+      const s = pad.dir ? 'run' : 'idle';
+      if (s !== f.state) setState(f, s);
+      f.vx = pad.dir ? pad.dir * c.runSpeed : f.vx * P.groundFriction;
+      f.runT += Math.abs(f.vx);
+      break;
+    }
+    case 'jump': {
+      if (tryAttack(f, pad)) break;
+      if (f.airDashes > 0 && pad.take('dash')) { f.airDashes--; startDash(f, pad); break; }
+      if (f.airJumps > 0 && pad.take('up')) {
+        f.airJumps--; f.vy = -c.airJump; f.vx = pad.dir * c.airSpeed;
+        faceOpponent(f, o); setState(f, 'jump'); break;
+      }
+      const want = pad.dir * c.airSpeed;
+      if (pad.dir) f.vx += clamp(want - f.vx, -c.airAccel, c.airAccel);
+      break;
+    }
+    case 'dash':
+      if (f.t >= c.dash.cancelFrom && tryAttack(f, pad)) { f.vx = f.dashDir * c.runSpeed; break; }
+      f.vx = f.dashDir * c.dash.speed;
+      if (f.t >= c.dash.frames) {
+        f.vx = f.dashDir * c.airSpeed;
+        setState(f, f.grounded ? 'idle' : 'jump');
+      }
+      break;
+    case 'attack': {
+      const m = f.move;
+      if (f.grounded) {
+        if (attackPhase(f) === 'recovery') f.vx *= P.groundFriction;
+        else if (!f.hasHit) f.vx = f.facing * m.lunge;
+        else f.vx *= P.groundFriction;
+      }
+      if (f.t >= m.startup + m.active + m.recovery) setState(f, f.grounded ? 'idle' : 'jump');
+      break;
+    }
+    case 'land':
+      f.vx *= P.groundFriction;
+      if (f.t >= f.landLock) setState(f, 'idle');
+      break;
+    case 'hit':
+      if (f.grounded) {
+        f.vx *= P.hitFriction;
+        if (f.t >= f.stun) setState(f, 'idle');
+      }
+      break;   // airborne: tumbles until it lands
+    case 'down':
+      f.vx *= P.hitFriction;
+      if (f.t >= R.knockdownFrames && f.hp > 0) setState(f, 'getup');
+      break;
+    case 'getup':
+      f.vx = 0;
+      if (f.t >= R.getupFrames) { f.invuln = R.wakeupInvuln; setState(f, 'idle'); }
+      break;
+    case 'win':
+      f.vx *= P.groundFriction;
+      break;
+  }
+  moveFighter(f, o);
+}
+
+function moveFighter(f, o) {
+  const S = CONFIG.stage, P = CONFIG.physics, R = CONFIG.rules;
+  const airDash = f.state === 'dash' && !f.grounded;
+  if (!f.grounded && !airDash) f.vy = Math.min(f.vy + P.gravity, P.maxFall);
+  if (Math.abs(f.vx) < 0.05) f.vx = 0;
+  f.x = clamp(f.x + f.vx, S.wallPad, S.width - S.wallPad);
+  f.x = clamp(f.x, o.x - S.maxDistance, o.x + S.maxDistance);
+  if (f.grounded) return;
+  f.y += f.vy;
+  if (f.y < 0) return;
+
+  f.y = 0; f.vy = 0; f.grounded = true;
+  if (f.state === 'hit') setState(f, 'down');
+  else {
+    f.landLock = f.state === 'attack' ? R.airAttackLandFrames : R.landFrames;
+    setState(f, 'land');
+  }
+}
+
+/* ---------- Boxes: {l, r, t, b} in world space ---------- */
+function bodyBox(f, size) {
+  return { l: f.x - size.w / 2, r: f.x + size.w / 2, t: f.y - size.h, b: f.y };
+}
+function hurtBox(f) {
+  if (f.invuln > 0 || f.state === 'down' || f.state === 'getup') return null;
+  return bodyBox(f, f.cfg.hurt);
+}
+function hitBox(f) {
+  if (attackPhase(f) !== 'active' || f.hasHit) return null;
+  const b = f.move.box;
+  const near = f.x + f.facing * b.x, far = f.x + f.facing * (b.x + b.w);
+  return { l: Math.min(near, far), r: Math.max(near, far), t: f.y - b.y - b.h, b: f.y - b.y };
+}
+const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+
+/* Bodies cannot stand inside each other. */
+function separate(a, b) {
+  if (a.state === 'down' || b.state === 'down') return;
+  const A = bodyBox(a, a.cfg.push), B = bodyBox(b, b.cfg.push);
+  if (!overlap(A, B)) return;
+  const S = CONFIG.stage, lo = S.wallPad, hi = S.width - S.wallPad;
+  const side = a.x === b.x ? -a.facing : Math.sign(a.x - b.x);
+  const depth = (a.cfg.push.w + b.cfg.push.w) / 2 - Math.abs(a.x - b.x);
+  const move = Math.min(depth, 24);   // capped so landing on someone slides instead of teleporting
+  const ax = clamp(a.x + side * move / 2, lo, hi), bx = clamp(b.x - side * move / 2, lo, hi);
+  const missing = move - Math.abs(ax - a.x) - Math.abs(bx - b.x);  // one of them is at a wall
+  const aStuck = ax === lo || ax === hi;
+  a.x = clamp(ax + (aStuck ? 0 : side * missing), lo, hi);
+  b.x = clamp(bx - (aStuck ? side * missing : 0), lo, hi);
+}
+
+function applyHit(att, def) {
+  const m = att.move, S = CONFIG.stage;
+  att.hasHit = true;
+  def.hp = Math.max(0, def.hp - m.damage);
+  const ko = def.hp === 0;
+  def.facing = -att.facing;
+  def.stun = m.stun;
+  def.vx = att.facing * m.knock.x;
+  let up = m.knock.y;
+  if (!up && !def.grounded) up = CONFIG.rules.airHitPop;
+  if (ko) up = Math.max(up, 10);
+  if (up) { def.vy = -up; def.grounded = false; }
+  setState(def, 'hit');
+  const atWall = att.facing > 0 ? def.x >= S.width - S.wallPad - 2 : def.x <= S.wallPad + 2;
+  if (atWall && att.grounded) att.vx = -att.facing * m.knock.x * CONFIG.rules.wallPushback;
+  game.hitstop = Math.max(game.hitstop, m.hitstop);
+}
+
+/* =====================================================================
+   MATCH
+   ===================================================================== */
+const game = {
+  picks: ['nagi', 'brann'], fighters: [], wins: [0, 0], round: 1,
+  phase: 'intro', phaseT: 0, timer: 0, hitstop: 0, message: '',
+  paused: false, showBoxes: false, frame: 0, cam: 0, pcam: 0,
+};
+function newMatch() {
+  game.wins = [0, 0]; game.round = 1; startRound();
+}
+function startRound() {
+  const S = CONFIG.stage, mid = S.width / 2;
+  game.fighters = [ makeFighter(game.picks[0], mid - S.startGap / 2, 1),
+                    makeFighter(game.picks[1], mid + S.startGap / 2, -1) ];
+  game.timer = CONFIG.match.roundSeconds * 60;
+  game.hitstop = 0; game.phase = 'intro'; game.phaseT = 0; game.message = '';
+  game.cam = game.pcam = cameraTarget();
+}
+function endRound(message, winner) {
+  game.phase = 'roundEnd'; game.phaseT = 0; game.message = message; game.roundWinner = winner;
+  if (winner >= 0) game.wins[winner]++;
+}
+function checkRoundEnd() {
+  const [a, b] = game.fighters;
+  if (!a.hp && !b.hp) endRound('DOUBLE K.O.', -1);
+  else if (!b.hp) endRound('K.O.', 0);
+  else if (!a.hp) endRound('K.O.', 1);
+  else if (game.timer <= 0) {
+    // Compare the share of health left, because the two have different totals.
+    const d = a.hp / a.cfg.health - b.hp / b.cfg.health;
+    endRound(d ? 'TIME UP' : 'DRAW', d > 0 ? 0 : d < 0 ? 1 : -1);
+  }
+}
+function cameraTarget() {
+  const [a, b] = game.fighters;
+  return clamp((a.x + b.x) / 2 - 640, 0, CONFIG.stage.width - 1280);
+}
+
+/* One logic step = 1/60 s. Nothing here depends on the display. */
+function tick() {
+  const [a, b] = game.fighters;
+  game.frame++;
+  a.px = a.x; a.py = a.y; b.px = b.x; b.py = b.y; game.pcam = game.cam;
+
+  if (game.hitstop > 0) { game.hitstop--; return; }   // frozen; buffered keys are kept
+
+  const live = game.phase === 'fight';
+  game.phaseT++;
+  updateFighter(a, b, live ? pads[0] : NO_INPUT);
+  updateFighter(b, a, live ? pads[1] : NO_INPUT);
+  separate(a, b);
+
+  if (live) {
+    // Look at both before applying either, so two hits on one frame trade.
+    const ha = hitBox(a), hb = hitBox(b), ua = hurtBox(a), ub = hurtBox(b);
+    const aHits = ha && ub && overlap(ha, ub), bHits = hb && ua && overlap(hb, ua);
+    const af = a.facing, bf = b.facing;
+    if (aHits) applyHit(a, b);
+    if (bHits) { b.facing = bf; applyHit(b, a); if (aHits) b.facing = -af; }
+    game.timer--;
+    checkRoundEnd();
+  } else if (game.phase === 'intro' && game.phaseT >= CONFIG.match.introFrames) {
+    game.phase = 'fight'; game.phaseT = 0;
+  } else if (game.phase === 'roundEnd') {
+    const w = game.fighters[game.roundWinner];
+    if (w && w.grounded && (w.state === 'idle' || w.state === 'run')) setState(w, 'win');
+    if (game.phaseT >= CONFIG.match.roundEndFrames) {
+      if (Math.max(...game.wins) >= CONFIG.match.roundsToWin) { game.phase = 'matchEnd'; game.phaseT = 0; }
+      else { if (game.roundWinner >= 0) game.round++; startRound(); }
+    }
+  }
+  pads.forEach(p => p.tick());
+  for (const f of game.fighters) if (f.trail > f.hp && f.state !== 'hit') f.trail = Math.max(f.hp, f.trail - 9);
+  game.cam += (cameraTarget() - game.cam) * 0.16;
+}
+
+/* =====================================================================
+   DRAWING (milestone 1: simple shapes)
+   ===================================================================== */
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const FONT = 'Impact, "Haettenschweiler", "Arial Narrow Bold", sans-serif';
+let scale = 1;
+function resize() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720), d = devicePixelRatio || 1;
+  canvas.style.width = 1280 * s + 'px'; canvas.style.height = 720 * s + 'px';
+  canvas.width = Math.round(1280 * s * d); canvas.height = Math.round(720 * s * d);
+  scale = canvas.width / 1280;
+}
+addEventListener('resize', resize);
+
+function text(s, x, y, size, color, align = 'left', stroke = 0) {
+  ctx.font = `${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (stroke) { ctx.lineWidth = stroke; ctx.strokeStyle = '#140b26'; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+
+function drawStage() {
+  const S = CONFIG.stage;
+  ctx.fillStyle = '#3a1f5c'; ctx.fillRect(0, 0, 1280, S.floorY);
+  ctx.fillStyle = '#5a2a6e'; ctx.fillRect(0, 330, 1280, S.floorY - 330);
+}
+function drawFloor(cam) {
+  const S = CONFIG.stage;
+  ctx.fillStyle = '#1c1033'; ctx.fillRect(cam, S.floorY, 1280, 140);
+  ctx.fillStyle = '#ff9d5c'; ctx.fillRect(cam, S.floorY, 1280, 4);
+  ctx.fillStyle = '#6d3a80';
+  for (let x = 0; x <= S.width; x += 150) ctx.fillRect(x - 2, S.floorY - 60, 4, 60);
+  ctx.fillStyle = '#140b26';
+  ctx.fillRect(-40, 0, 40 + 8, S.floorY); ctx.fillRect(S.width - 8, 0, 48, S.floorY);
+}
+
+function drawFighter(f, alpha) {
+  const c = f.cfg, x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
+  const H = c.hurt.h, W = c.push.w, heavy = f.id === 'brann';
+  const shadow = clamp(1 + y / 500, 0.4, 1);
+  ctx.fillStyle = 'rgba(8,3,18,.55)';
+  ctx.beginPath(); ctx.ellipse(x, CONFIG.stage.floorY + 10, W * 0.8 * shadow, 9 * shadow, 0, 0, 7); ctx.fill();
+
+  ctx.save();
+  ctx.translate(x, CONFIG.stage.floorY + y);
+  ctx.scale(f.facing, 1);
+  let lean = 0, crouch = 0;
+  if (f.state === 'run') lean = 0.12 * Math.sign(f.vx * f.facing);
+  if (f.state === 'dash') lean = 0.38 * f.dashDir * f.facing;
+  if (f.state === 'land') crouch = 14;
+  if (f.state === 'hit') lean = f.grounded ? -0.28 : -1.0;
+  if (f.state === 'down') lean = -Math.PI / 2;
+  if (f.state === 'getup') lean = lerp(-Math.PI / 2, 0, f.t / CONFIG.rules.getupFrames);
+  if (f.state === 'attack') lean = attackPhase(f) === 'startup' ? -0.1 : 0.14;
+  if (f.state === 'down') ctx.translate(H * 0.4, -W * 0.3);
+  if (f.state === 'hit' && !f.grounded) {   // tumble around the middle of the body
+    ctx.translate(0, -H / 2); ctx.rotate(lean); ctx.translate(0, H / 2);
+  } else ctx.rotate(lean);
+
+  const flash = f.state === 'hit' && game.hitstop > 0;
+  const main = flash ? '#fff' : c.color, dark = flash ? '#fff' : c.dark;
+  if (f.invuln > 0 && f.invuln % 4 < 2) ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = '#140b26'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const limb = (x1, y1, x2, y2, w, col) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.lineWidth = w + 9; ctx.strokeStyle = '#140b26'; ctx.stroke();
+    ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke();
+  };
+  // legs
+  const legW = heavy ? 26 : 15, hip = -H * 0.42 + crouch;
+  let s1 = W * 0.26, s2 = -W * 0.26, lift = 0;
+  if (f.state === 'run') { const p = Math.sin(f.runT / 26); s1 = p * W * 0.6; s2 = -s1; }
+  if (!f.grounded) { s1 = W * 0.3; s2 = -W * 0.4; lift = H * 0.1; }
+  limb(-W * 0.12, hip, s2, -legW / 2, legW, dark);
+  limb(W * 0.12, hip, s1, -legW / 2 - lift, legW, dark);
+  // torso and head
+  ctx.fillStyle = main; ctx.strokeStyle = '#140b26'; ctx.lineWidth = 5;
+  const top = -H * 0.8 + crouch, r = heavy ? 24 : 19;
+  ctx.beginPath(); ctx.roundRect(-W * 0.44, top, W * 0.88, H * 0.42, 9); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = flash ? '#fff' : '#ffd9b8';
+  ctx.beginPath(); ctx.arc(3, top - r + 6, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#140b26'; ctx.fillRect(r * 0.35, top - r + 1, 9, 5);
+  // weapon arm: reaches the hitbox exactly while the attack is active
+  const sh = [W * 0.2, top + 22];
+  const rest = f.state === 'win' ? [W * 0.3, top - 60] : [W * 0.6 + 14, top + 52];
+  let hand = rest;
+  if (f.state === 'attack') {
+    const m = f.move, b = m.box, back = [-W * 0.7, top + (f.moveName.endsWith('eavy') ? -34 : 26)];
+    const cs = Math.cos(-lean), sn = Math.sin(-lean), tx = b.x + b.w - 10, ty = -(b.y + b.h / 2);
+    const hit = [tx * cs - ty * sn, tx * sn + ty * cs];
+    const ph = attackPhase(f);
+    if (ph === 'startup') hand = back.map((v, i) => lerp(rest[i], v, Math.min(1, (f.t + 1) / m.startup * 1.5)));
+    else if (ph === 'active') hand = hit;
+    else { const k = clamp((f.t - m.startup - m.active) / m.recovery, 0, 1); hand = hit.map((v, i) => lerp(v, rest[i], k * k)); }
+  }
+  if (heavy) {
+    limb(sh[0], sh[1], hand[0], hand[1], 24, main);
+    ctx.fillStyle = flash ? '#fff' : '#ffd23c'; ctx.strokeStyle = '#140b26'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(hand[0], hand[1], 21, 0, 7); ctx.fill(); ctx.stroke();
+  } else {
+    const grip = [lerp(sh[0], hand[0], 0.34), lerp(sh[1], hand[1], 0.34)];
+    if (f.state !== 'attack') { grip[0] = W * 0.5; grip[1] = f.state === 'win' ? top - 4 : top + 44; hand = [grip[0] + 52, grip[1] - 40]; }
+    limb(grip[0], grip[1], hand[0], hand[1], 6, '#f3f7ff');
+    limb(sh[0], sh[1], grip[0], grip[1], 12, main);
+  }
+  ctx.restore();
+}
+
+function drawBoxes() {
+  const y0 = CONFIG.stage.floorY;
+  const box = (b, col, fill) => {
+    ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.fillStyle = fill;
+    ctx.fillRect(b.l, y0 + b.t, b.r - b.l, b.b - b.t); ctx.strokeRect(b.l, y0 + b.t, b.r - b.l, b.b - b.t);
+  };
+  for (const f of game.fighters) {
+    if (f.state !== 'down') box(bodyBox(f, f.cfg.push), '#ffe14d', 'rgba(255,225,77,.08)');
+    const u = hurtBox(f); if (u) box(u, '#5cb8ff', 'rgba(92,184,255,.22)');
+    // Keep showing the red box for the whole active window, even after it connected.
+    const saved = f.hasHit; f.hasHit = false; const h = hitBox(f); f.hasHit = saved;
+    if (h) box(h, '#ff2e4d', 'rgba(255,46,77,.42)');
+    const m = f.move, total = f.state === 'attack' ? '/' + (m.startup + m.active + m.recovery) : '';
+    const name = f.state === 'attack' ? `${f.moveName} ${attackPhase(f)}` : f.state;
+    text(`${name}  ${f.t}${total}`, f.x, y0 + f.y - f.cfg.hurt.h - 34, 19, '#fff', 'center', 5);
+  }
+}
+
+function drawHud() {
+  const W = 500, y = 34, h = 26, G = game;
+  G.fighters.forEach((f, i) => {
+    ctx.save();
+    if (i) { ctx.translate(1280, 0); ctx.scale(-1, 1); }
+    const bar = (w, col) => {
+      ctx.fillStyle = col; ctx.beginPath();
+      ctx.moveTo(560 - w, y); ctx.lineTo(560, y); ctx.lineTo(548, y + h); ctx.lineTo(548 - w, y + h); ctx.fill();
+    };
+    ctx.fillStyle = '#140b26'; ctx.beginPath();
+    ctx.moveTo(56, y - 5); ctx.lineTo(567, y - 5); ctx.lineTo(551, y + h + 5); ctx.lineTo(40, y + h + 5); ctx.fill();
+    bar(W, '#4b2a5e');
+    bar(W * f.trail / f.cfg.health, '#fff3c4');
+    bar(W * f.hp / f.cfg.health, f.hp / f.cfg.health < 0.25 ? '#ff2e4d' : f.cfg.color);
+    for (let k = 0; k < CONFIG.match.roundsToWin; k++) {
+      ctx.beginPath(); ctx.arc(536 - k * 26, y + h + 22, 8, 0, 7);
+      ctx.fillStyle = k < G.wins[i] ? '#ffd23c' : '#140b26'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#140b26'; ctx.stroke();
+    }
+    ctx.restore();
+    text(`P${i + 1}  ${f.cfg.name}`, i ? 1232 : 48, y + h + 23, 24, '#fff', i ? 'right' : 'left', 5);
+  });
+  const secs = Math.max(0, Math.ceil(G.timer / 60));
+  text(String(secs), 640, 50, 58, secs <= 10 ? '#ff5a6e' : '#fff', 'center', 9);
+
+  let big = '', small = '';
+  if (G.phase === 'intro') big = G.phaseT < CONFIG.match.introFrames * 0.65 ? `ROUND ${G.round}` : 'FIGHT!';
+  if (G.phase === 'roundEnd') {
+    big = G.message;
+    if (G.roundWinner >= 0 && G.phaseT > 60) small = `${G.fighters[G.roundWinner].cfg.name} TAKES THE ROUND`;
+  }
+  if (G.phase === 'matchEnd') { big = `${G.fighters[G.roundWinner].cfg.name} WINS`; small = 'ENTER FOR A REMATCH'; }
+  if (G.paused) { big = 'PAUSED'; small = `${label('KeyP')} CONTINUE     ${label('KeyN')} ONE FRAME FORWARD`; }
+  if (big) text(big, 640, 250, 110, '#fff', 'center', 18);
+  if (small) text(small, 640, 330, 30, '#ffd23c', 'center', 8);
+
+  // control strip
+  const line = (p) => {
+    const k = KEYS[p], L = a => k[a].map(label).join('/').replace(/Numpad/g, 'Num');
+    return `MOVE ${label(k.left[0])} ${label(k.right[0])}   JUMP ${label(k.up[0])}   LIGHT ${L('light')}   HEAVY ${L('heavy')}   DASH ${L('dash')}`;
+  };
+  text(line(0), 40, 640, 21, G.fighters[0].cfg.color);
+  text(line(1), 1240, 640, 21, G.fighters[1].cfg.color, 'right');
+  text(`${label('KeyB')} HITBOXES     ${label('KeyC')} SWAP FIGHTERS     ${label('KeyP')} PAUSE     BACKSPACE RESTART`, 640, 684, 19, '#b9a6d6', 'center');
+}
+
+function render(alpha) {
+  if (game.paused) alpha = 1;
+  const cam = lerp(game.pcam, game.cam, alpha);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  drawStage();
+  ctx.save(); ctx.translate(-cam, 0);
+  drawFloor(cam);
+  // whoever is attacking is drawn in front
+  const order = game.fighters[0].state === 'attack' ? [1, 0] : [0, 1];
+  for (const i of order) drawFighter(game.fighters[i], alpha);
+  if (game.showBoxes) drawBoxes();
+  ctx.restore();
+  drawHud();
+}
+
+/* =====================================================================
+   LOOP - fixed 60 steps per second, drawing at the display's own rate
+   ===================================================================== */
+const STEP = 1000 / 60;
+let last = performance.now(), acc = 0, running = true;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!running) return;
+  acc += Math.min(now - last, 100); last = now;
+  if (game.paused) acc = 0;
+  while (acc >= STEP) { tick(); acc -= STEP; }
+  render(acc / STEP);
+}
+/* Console helper: DEBUG.stop(); DEBUG.step(10); DEBUG.go(); */
+const DEBUG = window.DEBUG = { game, pads, CONFIG, newMatch, hitBox, hurtBox,
+  stop() { running = false; }, go() { running = true; last = performance.now(); acc = 0; },
+  step(n = 1) { for (let i = 0; i < n; i++) tick(); render(1); } };
+
+resize(); newMatch(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
