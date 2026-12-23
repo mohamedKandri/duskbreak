@@ -46,6 +46,7 @@
   <div id="bar"><button id="menu">PAUSE</button><div id="who">PLAYER</div><button id="side">SWITCH SIDE</button><button id="full">FULL SCREEN</button><div id="ms"></div></div>
   <div id="note" class="show">CONNECTING...</div>
 </div>
+<!--ONLINE-->
 <script>
 const $ = id => document.getElementById(id), LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8;
 const id = (() => { try { return sessionStorage.id || (sessionStorage.id = Math.random().toString(36).slice(2) + Date.now().toString(36)); } catch { return Math.random().toString(36).slice(2) + Date.now().toString(36); } })();
@@ -53,7 +54,7 @@ let ws = null, sent = 0, seat = -1, gameOn = false, refused = false, turned = fa
 const fingers = new Map();        // pointer id -> { stick, x, y } or { button }
 
 function note(s) { $('note').textContent = s || ''; $('note').classList.toggle('show', !!s); }
-function status() { note(refused ? 'TWO PHONES ARE ALREADY PLAYING. CLOSE ONE, THEN RELOAD THIS PAGE.' : !ws || ws.readyState !== 1 ? 'CONNECTING... KEEP THIS PHONE ON THE SAME WI-FI AS THE COMPUTER.' : !gameOn ? 'OPEN THE GAME ON THE COMPUTER.' : ''); }
+function status() { note(refused ? 'TWO PHONES ARE ALREADY PLAYING. CLOSE ONE, THEN RELOAD THIS PAGE.' : !ws || ws.readyState !== 1 ? window.padSocket ? 'CONNECTING...' : 'CONNECTING... KEEP THIS PHONE ON THE SAME WI-FI AS THE COMPUTER.' : !gameOn ? window.padSocket ? 'LOOKING FOR THE GAME. IF THIS STAYS, SCAN THE CODE IN THE GAME AGAIN.' : 'OPEN THE GAME ON THE COMPUTER.' : ''); }
 
 /* ---------- Fingers to buttons ---------- */
 function stickBits(f) {
@@ -108,9 +109,9 @@ function hear(m) {
 }
 function connect() {
   if (refused || (ws && ws.readyState < 2)) return; clearTimeout(retry);
-  const w = ws = new WebSocket(`ws://${location.host}/pad?k=${location.pathname.slice(1)}&id=${id}`);
+  const w = ws = window.padSocket ? padSocket(id) : new WebSocket(`ws://${location.host}/pad?k=${location.pathname.slice(1)}&id=${id}`);      // online version or play.js
   w.onopen = () => { sent = 0; status(); };
-  w.onmessage = e => { if (e.data[0] === 'q') { $('ms').textContent = Math.max(1, Math.round(performance.now() - e.data.slice(1))) + ' MS'; return; } hear(JSON.parse(e.data)); };
+  w.onmessage = e => { if (e.data[0] === 'q') { $('ms').textContent = Math.max(1, Math.round(performance.now() - e.data.slice(1))) + ' MS' + (window.linkKind ? ' ' + linkKind() : ''); return; } hear(JSON.parse(e.data)); };
   w.onclose = () => { if (w !== ws) return; letGo(); status(); retry = setTimeout(connect, 700); };
 }
 connect(); setInterval(() => { if (ws && ws.readyState === 1) ws.send('p' + Math.round(performance.now())); }, 1000);

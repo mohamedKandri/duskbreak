@@ -31,7 +31,7 @@
     else if (m.t === 'left') { setMask(m.seat, 0); say(`PHONE LOST: PLAYER ${m.seat + 1}`); if (plays(m.seat) && game.phase !== 'matchEnd') pauseGame(); }
   }
   function connect() {
-    socket = new WebSocket(`ws://${location.host}/game`);
+    socket = window.gameSocket ? gameSocket() : new WebSocket(`ws://${location.host}/game`);      // online version or play.js
     socket.onmessage = e => hear(JSON.parse(e.data));
     socket.onclose = () => { phones.online = false; phones.seats = [false, false]; [0, 1].forEach(i => setMask(i, 0)); setTimeout(connect, 1000); };
   }
@@ -76,13 +76,13 @@
     ui.hits = []; ctx.fillStyle = 'rgba(20,9,38,.93)'; ctx.fillRect(0, 0, 1280, 720);
     text('PHONES', 60, 78, 86, '#fff', 'left', 16);
     const link = phones.links[phones.at];
-    if (!phones.online || !link) text(phones.online ? 'THIS COMPUTER IS NOT ON A NETWORK' : 'THE SERVER WINDOW WAS CLOSED', 64, 180, 30, '#ff9a6b');
+    if (!phones.online || !link) text(window.gameSocket ? 'CONNECTING TO THE PHONE SERVICE...' : phones.online ? 'THIS COMPUTER IS NOT ON A NETWORK' : 'THE SERVER WINDOW WAS CLOSED', 64, 180, 30, '#ff9a6b');
     else {
       if (made.url !== link.url) made = { url: link.url, m: qr(link.url) };
       const N = made.m.length, z = 14, X = 730, Y = 96, pad = 4 * z; ctx.fillStyle = '#fff'; ctx.fillRect(X, Y, N * z + pad * 2, N * z + pad * 2); ctx.fillStyle = '#160b28';
       made.m.forEach((row, r) => { for (let c = 0; c < N; c++) if (row[c]) { let e = c; while (row[e + 1]) e++; ctx.fillRect(X + pad + c * z, Y + pad + r * z, (e - c + 1) * z, z + 0.5); c = e; } });
-      ['1.  CONNECT THE PHONE TO THE SAME WI-FI', '2.  POINT ITS CAMERA AT THE CODE', '3.  OPEN THE LINK. THAT IS ALL.'].forEach((s, i) => text(s, 64, 166 + i * 42, 28, '#fff'));
-      text('OR TYPE THIS ADDRESS', 64, 312, 20, '#c9b8e6'); text(link.url.replace('http://', ''), 64, 346, 36, '#ffcb3f');
+      [window.gameSocket ? '1.  ANY NETWORK WORKS. SAME WI-FI IS FASTEST' : '1.  CONNECT THE PHONE TO THE SAME WI-FI', '2.  POINT ITS CAMERA AT THE CODE', '3.  OPEN THE LINK. THAT IS ALL.'].forEach((s, i) => text(s, 64, 166 + i * 42, 28, '#fff'));
+      text('OR TYPE THIS ADDRESS', 64, 312, 20, '#c9b8e6'); text(link.url.replace(/^https?:\/\//, ''), 64, 346, 36, '#ffcb3f');
       text(`NETWORK: ${link.name.toUpperCase()}`, 64, 384, 20, '#c9b8e6');
     }
     [0, 1].forEach(i => { const x = 60 + i * 300, on = phones.seats[i]; slab(x, 424, 280, 76, on ? (i ? '#ff6a2b' : '#1fd6b8') : 'rgba(255,255,255,.08)', 0); text(`PLAYER ${i + 1}`, x + 34, 448, 28, on ? INK : '#fff'); text(on ? 'PHONE CONNECTED' : 'NO PHONE YET', x + 32, 478, 20, on ? INK : '#c9b8e6'); });
