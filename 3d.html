@@ -28,7 +28,8 @@
    ===================================================================== */
 const CONFIG = {
   match: { roundSeconds: 60, roundsToWin: 2, introFrames: 80, roundEndFrames: 170 },
-  stage: { width: 1800, floorY: 580, wallPad: 50, startGap: 420, maxDistance: 1120 },
+  stage: { width: 1800, floorY: 580, wallPad: 50, startGap: 420, maxDistance: 1120,
+           back: -80, front: 500, startZ: 210 },      // depth of the roof; fights start on the line z = startZ
   physics: { gravity: 0.85, maxFall: 22, groundFriction: 0.80, hitFriction: 0.88 },
   rules: {
     inputBuffer: 7,        // a press is remembered this long
@@ -41,16 +42,19 @@ const CONFIG = {
     airHitFloat: 6,        // attacker hangs in the air on each air hit
     blockStun: 0.72,       // share of the attack's stun suffered when blocking
     blockPush: 1.15,
+    aimUntil: 0.4,         // an attack follows a sidestepping target for this share of its startup, then its direction is fixed
+    hitWidth: 24,          // half width of an attack, seen from above; `wide` on a move replaces it
   },
   energy: { max: 100, perDamageDealt: 0.13, perDamageTaken: 0.07, onBlocked: 0.4, cutinFrames: 52 },
   hud: { healthPerBar: 350, energySegments: 5 },     // looks only: health is shown as stacked bars
   /* react   = frames before the CPU notices what you do
      block / combo / punish / special = chance to do it when the moment comes
+     step    = chance to sidestep an attack instead of blocking it
      attack  = chance per frame to swing when in range;  aggression = how much it comes forward */
   cpu: {
-    easy:   { react: 26, block: 0.22, combo: 0.30, launch: 0.10, punish: 0.15, special: 0.15, attack: 0.030, aggression: 0.45 },
-    normal: { react: 16, block: 0.55, combo: 0.72, launch: 0.35, punish: 0.50, special: 0.50, attack: 0.080, aggression: 0.65 },
-    hard:   { react: 9,  block: 0.85, combo: 0.96, launch: 0.60, punish: 0.92, special: 0.90, attack: 0.200, aggression: 0.85 },
+    easy:   { react: 26, step: 0.06, block: 0.22, combo: 0.30, launch: 0.10, punish: 0.15, special: 0.15, attack: 0.030, aggression: 0.45 },
+    normal: { react: 16, step: 0.18, block: 0.55, combo: 0.72, launch: 0.35, punish: 0.50, special: 0.50, attack: 0.080, aggression: 0.65 },
+    hard:   { react: 9,  step: 0.32, block: 0.85, combo: 0.96, launch: 0.60, punish: 0.92, special: 0.90, attack: 0.200, aggression: 0.85 },
   },
   fighters: {
     nagi: {
@@ -58,13 +62,14 @@ const CONFIG = {
       health: 1050, runSpeed: 7.2, airSpeed: 6.4, airAccel: 0.55,
       jump: 17, airJump: 15, airJumps: 1, airDashes: 1,
       dash: { speed: 17, frames: 11, cancelFrom: 6 },
+      step: { distance: 112, move: 12, frames: 19, cancelFrom: 11 },
       push: { w: 52, h: 150 }, hurt: { w: 62, h: 164 },
       attacks: {
         light:    { startup: 4,  active: 3, recovery: 9,  damage: 42,  stun: 15, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 2.5, box: { x: 18, y: 82,  w: 104, h: 38 },  next: { light: 'light2', heavy: 'launcher' } },
         light2:   { startup: 5,  active: 3, recovery: 11, damage: 46,  stun: 17, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 4,   box: { x: 16, y: 60,  w: 112, h: 44 },  next: { light: 'light3', heavy: 'launcher' } },
         light3:   { startup: 8,  active: 4, recovery: 20, damage: 80,  stun: 24, hitstop: 9,  chip: 0.1, knock: { x: 11, y: 8 },    lunge: 6,   box: { x: 14, y: 50,  w: 138, h: 90 } },
         launcher: { startup: 7,  active: 4, recovery: 22, damage: 62,  stun: 30, hitstop: 8,  chip: 0.1, knock: { x: 2.5, y: 17.5 }, lunge: 4,  box: { x: 10, y: 40,  w: 104, h: 150 }, next: { up: 'jump' } },
-        heavy:    { startup: 10, active: 4, recovery: 18, damage: 92,  stun: 24, hitstop: 9,  chip: 0.2, knock: { x: 12, y: 0 },    lunge: 4.5, box: { x: 14, y: 40,  w: 142, h: 92 } },
+        heavy:    { startup: 10, active: 4, recovery: 18, damage: 92,  stun: 24, hitstop: 9,  chip: 0.2, knock: { x: 12, y: 0 },    lunge: 4.5, wide: 95, box: { x: 14, y: 40,  w: 142, h: 92 } },
         airLight: { startup: 4,  active: 5, recovery: 9,  damage: 38,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 44, w: 104, h: 62 },  next: { light: 'airLight2', heavy: 'airHeavy' } },
         airLight2:{ startup: 5,  active: 5, recovery: 11, damage: 42,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 50, w: 108, h: 70 },  next: { heavy: 'airHeavy' } },
         airHeavy: { startup: 8,  active: 5, recovery: 15, damage: 80,  stun: 22, hitstop: 9,  chip: 0.2, knock: { x: 9,  y: 0 },    airKnock: { x: 7, y: -14 },  lunge: 0, box: { x: 0, y: 6,  w: 118, h: 104 } },
@@ -78,9 +83,10 @@ const CONFIG = {
       health: 1400, runSpeed: 5.6, airSpeed: 4.8, airAccel: 0.35,
       jump: 16.5, airJump: 14, airJumps: 1, airDashes: 0,
       dash: { speed: 13, frames: 17, cancelFrom: 10 },
+      step: { distance: 104, move: 14, frames: 24, cancelFrom: 15 },
       push: { w: 84, h: 178 }, hurt: { w: 98, h: 192 },
       attacks: {
-        light:    { startup: 6,  active: 4, recovery: 13, damage: 66,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 2,   box: { x: 28, y: 104, w: 96,  h: 46 },  next: { light: 'light2', heavy: 'launcher' } },
+        light:    { startup: 6,  active: 4, recovery: 13, damage: 66,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 2, wide: 66, box: { x: 28, y: 104, w: 96,  h: 46 },  next: { light: 'light2', heavy: 'launcher' } },
         light2:   { startup: 9,  active: 4, recovery: 15, damage: 72,  stun: 22, hitstop: 8,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 5,   box: { x: 26, y: 80,  w: 106, h: 56 },  next: { light: 'light3', heavy: 'launcher' } },
         light3:   { startup: 13, active: 5, recovery: 24, damage: 120, stun: 28, hitstop: 11, chip: 0.1, knock: { x: 14, y: 9 },    lunge: 7,   box: { x: 20, y: 60,  w: 126, h: 90 } },
         launcher: { startup: 11, active: 5, recovery: 26, damage: 92,  stun: 30, hitstop: 11, chip: 0.1, knock: { x: 2.5, y: 17 },  lunge: 5,   box: { x: 14, y: 50,  w: 108, h: 160 }, next: { up: 'jump' } },
@@ -89,7 +95,7 @@ const CONFIG = {
         airLight2:{ startup: 8,  active: 5, recovery: 14, damage: 64,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 6,  y: 0 },    airKnock: { x: 3.5, y: 9 },  lunge: 0, box: { x: 10, y: 44, w: 98, h: 84 },   next: { heavy: 'airHeavy' } },
         airHeavy: { startup: 14, active: 6, recovery: 20, damage: 135, stun: 28, hitstop: 12, chip: 0.2, knock: { x: 10, y: 8 },    airKnock: { x: 8, y: -16 },  lunge: 0, box: { x: 0, y: -10, w: 116, h: 130 } },
         // wave: the box moves forward `travel` pixels per frame
-        special:  { title: 'EMBER QUAKE', startup: 16, active: 34, recovery: 30, damage: 300, stun: 40, hitstop: 17, chip: 0.25, knock: { x: 9, y: 16 }, lunge: 0,
+        special:  { title: 'EMBER QUAKE', startup: 16, active: 34, recovery: 30, damage: 300, stun: 40, hitstop: 17, chip: 0.25, knock: { x: 9, y: 16 }, lunge: 0, wide: 44,
                     travel: 13, box: { x: 30, y: 0, w: 120, h: 190 } },
       },
     },
@@ -180,15 +186,52 @@ function makeFighter(id, x, facing) {
     airJumps: 0, airDashes: 0, move: null, moveName: '', hasHit: false,
     energy: 0, connected: false, attackId: 0, strikeNo: 0,
     comboHits: 0, comboMoves: 0, comboFrom: 0, comboDamage: 0, juggle: 0,   // combo this fighter is currently suffering
-    stun: 0, landLock: 0, dashDir: 1,
+    stun: 0, landLock: 0, dashDir: 1, stepDir: 1, aim: 0,
     anim: null, flash: 0, alt: false, burning: 0 };   // drawing only
 }
 function setState(f, s) { f.state = s; f.t = 0; }
 
+/* ---------- The fight line ----------
+   Both fighters always stand on one straight line across the roof. x is the place on that line, so every
+   distance rule works as if the fight were flat. A sidestep turns the line around the opponent.
+   th = angle of the line seen from above, (cx, cz) = where x = 0 lies, lo..hi = the roof's edges on it. */
+const axis = { th: 0, cx: 0, cz: 0, lo: 0, hi: 0, prev: null };
+/* Place on the line, `side` pixels off it toward the viewer -> place on the roof. */
+function ground(x, side = 0, q = axis) { const c = Math.cos(q.th), n = Math.sin(q.th); return [q.cx + x * c - side * n, q.cz + x * n + side * c]; }
+function setAxis(th, cx, cz) {
+  const S = CONFIG.stage, c = Math.cos(th), n = Math.sin(th); let lo = -1e9, hi = 1e9;
+  for (const [dir, from, a, b] of [[c, cx, S.wallPad, S.width - S.wallPad], [n, cz, S.back, S.front]]) {
+    if (Math.abs(dir) < 1e-6) continue;
+    const p = (a - from) / dir, q = (b - from) / dir; lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q));
+  }
+  Object.assign(axis, { th, cx, cz, lo, hi });
+}
+const keepAxis = () => { axis.prev = { th: axis.th, cx: axis.cx, cz: axis.cz }; };
+function resetAxis() { setAxis(0, 0, CONFIG.stage.startZ); keepAxis(); }
+/* Moves f sideways around o. False when the roof's edge leaves no room. */
+function orbit(f, o, side) {
+  const gap = f.x - o.x, reach = Math.abs(gap) < 60 ? (gap < 0 ? -60 : 60) : gap, old = { ...axis };
+  const [X, Z] = ground(o.x), th = axis.th + clamp(side / reach, -0.35, 0.35), parts = fx.parts.map(p => ground(p.x, p.z));
+  setAxis(th, X - o.x * Math.cos(th), Z - o.x * Math.sin(th));
+  const x = clamp(f.x, axis.lo, axis.hi);
+  if (x !== f.x && (Math.abs(x - o.x) < 45 || (x - o.x) * gap < 0)) { Object.assign(axis, old); return false; }
+  f.x = x;
+  const c = Math.cos(th), n = Math.sin(th);             // smoke and sparks stay where they are on the roof
+  fx.parts.forEach((p, i) => { const u = parts[i][0] - axis.cx, v = parts[i][1] - axis.cz; p.x = u * c + v * n; p.z = v * c - u * n; });
+  return true;
+}
+/* How far an attack points away from the line, because someone stepped after it was aimed. */
+const offLine = f => f.state === 'attack' ? f.aim - axis.th : 0;
+function startStep(f, dir) {                             // dir: 1 toward the viewer, -1 away
+  f.stepDir = dir; setState(f, 'step'); emit('step', f);
+}
+/* Dash button: with left or right a dash, alone a sidestep away from the viewer, while blocking one toward the viewer. */
+function dashOrStep(f, pad) { if (pad.dir) startDash(f, pad); else startStep(f, pad.held.down ? 1 : -1); }
+
 let attackCounter = 0;
 function startAttack(f, name) {
   f.move = f.cfg.attacks[name]; f.moveName = name;
-  f.hasHit = f.connected = false; f.strikeNo = 0; f.attackId = ++attackCounter;
+  f.hasHit = f.connected = false; f.strikeNo = 0; f.attackId = ++attackCounter; f.aim = axis.th;
   setState(f, 'attack');
 }
 function trySpecial(f, pad) {
@@ -256,7 +299,7 @@ function updateFighter(f, o, pad) {
     case 'idle': case 'run': {
       faceOpponent(f, o);
       if (tryAttack(f, pad)) break;
-      if (pad.take('dash')) { startDash(f, pad); break; }
+      if (pad.take('dash')) { dashOrStep(f, pad); break; }
       if (pad.take('up')) { jump(f, pad.dir * c.airSpeed); break; }
       if (pad.held.down) { f.stun = 0; setState(f, 'block'); f.vx *= P.groundFriction; break; }
       const s = pad.dir ? 'run' : 'idle';
@@ -269,7 +312,7 @@ function updateFighter(f, o, pad) {
       if (f.stun > 0) { f.stun--; break; }
       faceOpponent(f, o);
       if (tryAttack(f, pad)) break;
-      if (pad.take('dash')) { startDash(f, pad); break; }
+      if (pad.take('dash')) { dashOrStep(f, pad); break; }
       if (pad.take('up')) { jump(f, pad.dir * c.airSpeed); break; }
       if (!pad.held.down) setState(f, 'idle');
       break;
@@ -292,9 +335,18 @@ function updateFighter(f, o, pad) {
         setState(f, f.grounded ? 'idle' : 'jump');
       }
       break;
+    case 'step': {
+      const q = c.step;
+      f.vx = 0;
+      if (f.t >= q.cancelFrom && tryAttack(f, pad)) break;
+      if (f.t <= q.move) orbit(f, o, f.stepDir * q.distance * Math.PI / 2 / q.move * Math.sin(Math.PI * (f.t - 0.5) / q.move));
+      if (f.t >= q.frames) setState(f, 'idle');
+      break;
+    }
     case 'attack': {
       const m = f.move;
       if (tryCancel(f, pad)) break;
+      if (f.t <= m.startup * R.aimUntil) f.aim = axis.th;
       if (f.moveName !== 'special') { if (f.t === m.startup - 2) emit('swing', f, { strong: !/ight2?$/.test(f.moveName) }); }
       else if (attackPhase(f) === 'active') emit(m.travel ? 'wave' : 'rush', f, { k: f.t - m.startup });
       if (m.every && attackPhase(f) === 'active') {
@@ -339,7 +391,9 @@ function moveFighter(f, o) {
   const airDash = f.state === 'dash' && !f.grounded;
   if (!f.grounded && !airDash) f.vy = Math.min(f.vy + P.gravity, P.maxFall);
   if (Math.abs(f.vx) < 0.05) f.vx = 0;
-  f.x = clamp(f.x + f.vx, S.wallPad, S.width - S.wallPad);
+  const off = f.grounded ? offLine(f) : 0;              // attacks travel the way they were aimed
+  if (off && f.vx) orbit(f, o, f.vx * Math.sin(off));
+  f.x = clamp(f.x + f.vx * Math.cos(off), axis.lo, axis.hi);
   f.x = clamp(f.x, o.x - S.maxDistance, o.x + S.maxDistance);
   if (f.grounded) return;
   f.y += f.vy;
@@ -375,7 +429,7 @@ function separate(a, b) {
   if (a.state === 'down' || b.state === 'down') return;
   const A = bodyBox(a, a.cfg.push), B = bodyBox(b, b.cfg.push);
   if (!overlap(A, B)) return;
-  const S = CONFIG.stage, lo = S.wallPad, hi = S.width - S.wallPad;
+  const { lo, hi } = axis;
   const side = a.x === b.x ? -a.facing : Math.sign(a.x - b.x);
   const depth = (a.cfg.push.w + b.cfg.push.w) / 2 - Math.abs(a.x - b.x);
   const move = Math.min(depth, 24);   // capped so landing on someone slides instead of teleporting
@@ -388,7 +442,14 @@ function separate(a, b) {
 
 function canHit(att, def) {
   const h = hitBox(att), u = hurtBox(def);
-  if (!h || !u || !overlap(h, u)) return false;
+  if (!h || !u) return false;
+  const off = offLine(att);
+  if (off) {                                            // the target stepped aside: look along the attack's own direction
+    const dx = def.x - att.x, shift = dx * Math.cos(off) - dx;
+    if (Math.abs(dx * Math.sin(off)) > (att.move.wide || CONFIG.rules.hitWidth) + def.cfg.hurt.w * 0.4) return false;
+    u.l += shift; u.r += shift;
+  }
+  if (!overlap(h, u)) return false;
   return def.grounded || def.juggle < CONFIG.rules.maxJuggle || att.moveName === 'special';
 }
 function gainEnergy(f, n) { f.energy = Math.min(CONFIG.energy.max, f.energy + n); }
@@ -401,11 +462,11 @@ function hitInfo(att, def, m) {
     blocked: def.state === 'block' };
 }
 function applyHit(att, def) {
-  const m = strike(att), S = CONFIG.stage, R = CONFIG.rules, E = CONFIG.energy;
+  const m = strike(att), R = CONFIG.rules, E = CONFIG.energy;
   const special = att.moveName === 'special', info = hitInfo(att, def, m);
   att.hasHit = att.connected = true;
   def.facing = -att.facing;
-  const atWall = att.facing > 0 ? def.x >= S.width - S.wallPad - 2 : def.x <= S.wallPad + 2;
+  const atWall = att.facing > 0 ? def.x >= axis.hi - 2 : def.x <= axis.lo + 2;
   game.hitstop = Math.max(game.hitstop, m.hitstop);
 
   if (def.state === 'block') {
@@ -495,6 +556,7 @@ function cpuThink(f, o, pad, brain, level) {
   // Noticed an attack that could reach: decide once whether to block it.
   if (s.state === 'attack' && s.phase !== 'recovery' && s.id !== brain.threat && dist < s.reach + 90) {
     brain.threat = s.id;
+    if (f.grounded && f.state !== 'step' && s.phase === 'startup' && chance(L.step)) { pad.held.down = chance(0.5); return tap('dash'); }
     if (chance(L.block)) brain.guard = s.long ? 58 : 24;
   }
   if (brain.guard > 0) { brain.guard--; pad.held.down = true; return; }
@@ -516,6 +578,7 @@ function cpuThink(f, o, pad, brain, level) {
     if (!open) brain.plan = dist < 190 ? 'back' : 'wait';
     else if (roll < L.aggression) brain.plan = dist > 330 && chance(0.45) ? 'dash' : dist > 200 && chance(0.16) ? 'jump' : 'approach';
     else brain.plan = chance(0.45) && dist < 260 ? 'back' : 'wait';
+    if (open && dist < 330 && f.grounded && chance(L.step * 0.5)) { pad.held.down = chance(0.5); return tap('dash'); }
     if (brain.plan === 'dash') { pad.held[toward] = true; tap('dash'); return; }
     if (brain.plan === 'jump') { pad.held[toward] = true; tap('up'); return; }
   }
@@ -544,6 +607,7 @@ function newMatch() {
 }
 function startRound() {
   const S = CONFIG.stage, mid = S.width / 2;
+  resetAxis();
   const energy = game.fighters.map(f => f.energy);   // carried into the next round
   game.fighters = [ makeFighter(game.picks[0], mid - S.startGap / 2, 1),
                     makeFighter(game.picks[1], mid + S.startGap / 2, -1) ];
@@ -587,7 +651,7 @@ function refillTraining() {
 function tick() {
   const [a, b] = game.fighters;
   game.frame++;
-  a.px = a.x; a.py = a.y; b.px = b.x; b.py = b.y; game.pcam = game.cam;
+  keepAxis(); a.px = a.x; a.py = a.y; b.px = b.x; b.py = b.y; game.pcam = game.cam;
 
   a.flash--; b.flash--;
   game.frozen = game.cutins.length > 0 || game.hitstop > 0;
@@ -827,7 +891,7 @@ function drawLeaves(cam) {
 const fx = { parts: [], shake: 0, flash: 0, lines: 0, lineColor: '#fff', zoom: 0, zoomX: 0, zoomY: 0, focusT: 0 };
 function clearFx() { fx.parts = []; fx.shake = fx.flash = fx.lines = fx.zoom = fx.focusT = 0; }
 const rnd = (a, b) => a + Math.random() * (b - a);
-function add(type, x, y, o) { if (fx.parts.length < 260) fx.parts.push({ type, x, y, vx: 0, vy: 0, t: 0, life: 20, size: 10, spin: 0, a: 0, grav: 0, drag: 1, color: '#fff', ...o }); }
+function add(type, x, y, o) { if (fx.parts.length < 260) fx.parts.push({ type, x, y, z: 0, vx: 0, vy: 0, t: 0, life: 20, size: 10, spin: 0, a: 0, grav: 0, drag: 1, color: '#fff', ...o }); }
 function dust(x, y, n, dir = 0, power = 1) {
   for (let i = 0; i < n; i++) add('dust', x + rnd(-14, 14), y - rnd(0, 6), { vx: dir * rnd(1, 4) * power + rnd(-1.6, 1.6), vy: -rnd(0.2, 1.6) * power, life: rnd(16, 28), size: rnd(8, 17) * (0.7 + power * 0.3), drag: 0.9 });
 }
@@ -839,7 +903,7 @@ function gusts(x, y, n, dir, L) { for (let i = 0; i < n; i++) add('gust', x + rn
 
 function emit(name, f, d = {}) {
   if (name !== 'matchEnd') playFor(name, f, d);
-  const L = f && lookOf(f), Y = CONFIG.stage.floorY, wind = f && f.id === 'nagi', y = f ? Y + f.y : 0;
+  const L = f && lookOf(f), Y = CONFIG.stage.floorY, wind = f && f.id === 'nagi', y = f ? Y + f.y : 0, before = fx.parts.length;
   switch (name) {
     case 'jump': dust(f.x, y, 5, 0, 1); break;
     case 'airjump': add('ring', f.x, y - 8, { life: 14, size: 58, color: wind ? L.main : '#ffd2a0', flat: 0.28 }); break;
@@ -862,8 +926,11 @@ function emit(name, f, d = {}) {
       if (d.k % 8 === 4) add('crack', bx, Y + 12, { life: 90, size: 80 });
       shake(5); break;
     }
+    case 'step': dust(f.x, y, 5, 0, 1.1); if (wind) gusts(f.x, y - 70, 3, 1, L); break;
     case 'cutin': fx.lines = 0; break;
   }
+  const off = f && name !== 'hit' ? offLine(f) : 0;     // effects of an attack go where it was aimed
+  if (off) for (const p of fx.parts.slice(before)) { const d = p.x - f.x; p.x = f.x + d * Math.cos(off); p.z = d * Math.sin(off); }
 }
 function shake(n) { if (!game.demo) fx.shake = Math.max(fx.shake, n); }
 function hitFx(f, d, L, wind) {
@@ -1133,6 +1200,10 @@ function wantedPose(f, an) {
       return [mix(full(id, P.rise), full(id, P.fall), easeBoth(k)), 0.35];
     }
     case 'dash': return [full(id, f.dashDir === f.facing ? P.dash : P.back), 0.5];
+    case 'step': {
+      const k = clamp(f.t / f.cfg.step.move, 0, 1), up = Math.sin(k * Math.PI), H = STANCE[id];
+      return [full(id, { hx: 0, hy: H.hy - 9 + up * 5, tr: 0.16, f1x: H.f1x * 0.55, f2x: H.f2x * 0.55, f1y: up * 9, f2y: Math.sin(k * 6.28) > 0 ? 7 : 0 }), 0.5];
+    }
     case 'land': return [full(id, P.land), 0.55];
     case 'block': { const p = full(id, P.block); if (f.stun > 0) { p.hx -= 9; p.tr -= 0.12; } return [p, 0.5]; }
     case 'hit':
@@ -1240,6 +1311,12 @@ function weaponPoints(id, move, s, before) {
   let dx = h[0] - before[0], dy = h[1] - before[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
   return [[h[0] - dy * 17, h[1] + dx * 17], [h[0] + dy * 17, h[1] - dx * 17]];
 }
+/* Wide attacks swing from the weapon side across the front: how far the body is turned right now. */
+function sweep(f) {
+  const m = f.move; if (f.state !== 'attack' || !m.wide || f.moveName === 'special') return 0;
+  const a = m.wide * 0.009, t = f.t;
+  return t < m.startup - 1 ? -a * easeOut(t / (m.startup - 1)) : t < m.startup + m.active + 1 ? lerp(-a, a, (t - m.startup + 1) / (m.active + 2)) : a * (1 - easeBoth((t - m.startup - m.active - 1) / (m.recovery - 1)));
+}
 function animate(f) {
   let an = f.anim;
   if (!an) {
@@ -1265,7 +1342,7 @@ function animate(f) {
     let last = null;
     for (let i = 0; i <= 6; i++) {
       const q = solve(f.id, mix(an.prev, an.pose, i / 6)), hand = f.id === 'nagi' || !f.moveName.endsWith('ight2') ? q.ha1 : q.ha2;
-      if (i) { const [a, b] = weaponPoints(f.id, f.moveName, q, last); an.trail.push({ a: toWorld(f, a), b: toWorld(f, b), age: (6 - i) / 6 - 1, cut: i === 1 && f.t <= m.startup - 1 }); }
+      if (i) { const [a, b] = weaponPoints(f.id, f.moveName, q, last); an.trail.push({ turn: sweep(f), a: toWorld(f, a), b: toWorld(f, b), age: (6 - i) / 6 - 1, cut: i === 1 && f.t <= m.startup - 1 }); }
       last = hand;
     }
   }
@@ -1698,10 +1775,10 @@ function play(name, ...a) { if (audio.ctx && settings.sound && audio.ctx.state !
 /* Turns a fight event into a sound. The menu's demo fight stays silent. */
 function playFor(name, f, d) {
   if (game.demo || !audio.ctx) return;
-  const n = f && f.id === 'nagi', pan = f ? clamp((f.x - game.cam - 640) / 900, -0.7, 0.7) : 0;
+  const n = f && f.id === 'nagi', pan = f ? clamp((f.x - (game.fighters[0].x + game.fighters[1].x) / 2) / 600, -0.7, 0.7) : 0;
   if (name === 'swing') play('swing', n, pan, d.strong);
   else if (name === 'hit') { d.blocked ? play('block', pan) : play('hit', n, pan, d.power); if (d.ko) play('ko'); }
-  else if (name === 'dash') play('dash', n, pan);
+  else if (name === 'dash' || name === 'step') play('dash', n, pan);
   else if (name === 'cutin') play('cutin', n);
   else if (name === 'rush') { if (d.k % 6 === 0) play('rush', pan); }
   else if (name === 'wave') { if (d.k === 0) play('wave'); }
@@ -1882,11 +1959,11 @@ function keycap(s, x, y, w = 40) {
 }
 function drawControls(m, items) {
   text('CONTROLS', 60, 62, 70, '#fff', 'left', 14);
-  const rows = [['MOVE', ['left', 'right']], ['JUMP, TWICE FOR DOUBLE', ['up']], ['BLOCK (HOLD)', ['down']], ['LIGHT ATTACK', ['light']], ['HEAVY ATTACK', ['heavy']], ['DASH', ['dash']], ['SPECIAL (FULL ENERGY)', ['special']]];
+  const rows = [['MOVE', ['left', 'right']], ['JUMP, TWICE FOR DOUBLE', ['up']], ['BLOCK (HOLD)', ['down']], ['LIGHT ATTACK', ['light']], ['HEAVY ATTACK', ['heavy']], ['DASH, WITH A DIRECTION', ['left', 'dash']], ['SIDESTEP INTO THE SCREEN', ['dash']], ['SIDESTEP OUT OF THE SCREEN', ['down', 'dash']], ['SPECIAL (FULL ENERGY)', ['special']]];
   text('PLAYER 1', 410, 122, 28, '#1fd6b8', 'center'); text('PLAYER 2', 560, 122, 28, '#ff6a2b', 'center');
   rows.forEach(([name, acts], i) => {
-    const y = 170 + i * 52; if (i % 2 === 0) slab(50, y - 25, 590, 50, 'rgba(255,255,255,.06)');
-    text(name, 72, y, 24, '#fff');
+    const y = 163 + i * 43; if (i % 2 === 0) slab(50, y - 21, 590, 42, 'rgba(255,255,255,.06)');
+    text(name, 72, y, 21, '#fff');
     KEYS.forEach((k, p) => { const w = 40, tot = acts.length * 46 - 6; acts.forEach((a, j) => keycap(label(k[a][0]), 410 + p * 150 - tot / 2 + j * 46, y - 2, w)); });
   });
   text('PLAYER 2 CAN ALSO USE THE NUMBER PAD: 1 LIGHT, 2 HEAVY, 3 DASH, 5 SPECIAL', 60, 545, 19, '#c9b8e6');
@@ -1894,7 +1971,7 @@ function drawControls(m, items) {
   const L = 'light', H = 'heavy', k = KEYS[0], moves = [
     ['THREE-HIT COMBO', [L, L, L]], ['LAUNCHER', [L, H]], ['AIR COMBO, AFTER A LAUNCHER', ['up', L, L, H]], ['FULL ROUTE', [L, L, H, 'up', L, L, H]]];
   moves.forEach(([name, seq], i) => { const y = 160 + i * 78; text(name, 712, y, 22, '#fff'); seq.forEach((a, j) => keycap(label(k[a][0]), 712 + j * 50, y + 32)); });
-  text('PRESS EACH BUTTON AS THE LAST HIT LANDS.', 712, 480, 20, '#c9b8e6'); text('ANY HIT CAN FLOW INTO A SPECIAL.', 712, 506, 20, '#c9b8e6'); text('BLOCKING STILL COSTS A LITTLE HEALTH.', 712, 532, 20, '#c9b8e6');
+  text('PRESS EACH BUTTON AS THE LAST HIT LANDS.', 712, 480, 20, '#c9b8e6'); text('ANY HIT CAN FLOW INTO A SPECIAL.', 712, 506, 20, '#c9b8e6'); text('BLOCKING STILL COSTS A LITTLE HEALTH, A SIDESTEP COSTS NONE.', 712, 532, 20, '#c9b8e6');
   text(`ESC OR ${label('KeyP')}: PAUSE     ${label('KeyB')}: HITBOXES`, 60, 580, 22, '#ffcb3f');
   drawList(m, items, 60, 620);
 }
@@ -2120,7 +2197,7 @@ function drawHud() {
   ctx.save(); ctx.translate(0, 14); G.fighters.forEach(drawSide); drawTimer(); G.combo.forEach(drawCombo); ctx.restore();
   if (G.mode === 'training') {
     const k = KEYS[0], l = label(k.light[0]), hv = label(k.heavy[0]), u = label(k.up[0]);
-    text(`COMBO  ${l} ${l} ${l}      LAUNCHER  ${l} ${hv}      AIR COMBO  ${l} ${l} ${hv} ${u} ${l} ${l} ${hv}`, 640, 690, 24, '#ffe27a', 'center', 7);
+    text(`COMBO  ${l} ${l} ${l}      LAUNCHER  ${l} ${hv}      AIR COMBO  ${l} ${l} ${hv} ${u} ${l} ${l} ${hv}      SIDESTEP  ${label(KEYS[0].dash[0])}`, 640, 690, 24, '#ffe27a', 'center', 7);
   }
   if (G.phase === 'intro') { const cut = CONFIG.match.introFrames * 0.6; G.phaseT < cut ? banner(G.wins[0] === 1 && G.wins[1] === 1 ? 'FINAL ROUND' : `ROUND ${G.round}`, '', G.phaseT, 'sun') : banner('FIGHT!', '', G.phaseT - cut + 3, 'burst'); }
   if (G.phase === 'roundEnd') banner(G.message, G.roundWinner >= 0 && G.phaseT > 70 ? `${G.fighters[G.roundWinner].cfg.name} TAKES THE ROUND` : '', G.phaseT, G.message.includes('K.O.') ? 'ko' : 'sun');
@@ -2228,14 +2305,15 @@ void main(){ vec3 d = iB.xyz - iA.xyz; float len = length(d); vec3 ax = len > .0
   vec4 c = uVP * vec4(p, 1.); if (uMode == 1) c = uVP * vec4(p + n * uOut * c.w, 1.);
   vN = n; vC = iC.rgb; vM = int(iC.w + .5); gl_Position = c; }`;
 const FENCE_FS = `#version 300 es
-precision highp float; in vec3 vP; out vec4 o;
+precision highp float; in vec3 vP; out vec4 o; uniform vec4 uCut;
 float grid(float x, float w){ float d = abs(fract(x - .5) - .5) / max(fwidth(x), 1e-5); return 1. - clamp(d - w, 0., 1.); }
-void main(){ vec2 q = vec2(vP.x + vP.z, vP.y) / 19.; if (max(grid(q.x + q.y, .35), grid(q.x - q.y, .35)) < .35) discard; o = vec4(.20, .09, .30, 1.); }`;
+void main(){ if (dot(vP, uCut.xyz) < uCut.w) discard; vec2 q = vec2(vP.x + vP.z, vP.y) / 19.; if (max(grid(q.x + q.y, .35), grid(q.x - q.y, .35)) < .35) discard; o = vec4(.20, .09, .30, 1.); }`;
 const FS = `#version 300 es
-precision highp float; precision highp int; in vec3 vP, vN, vC; flat in int vM; out vec4 o; uniform vec3 uL, uS, uEye; uniform int uMode;
+precision highp float; precision highp int; in vec3 vP, vN, vC; flat in int vM; out vec4 o; uniform vec3 uL, uS, uEye; uniform vec4 uCut; uniform int uMode;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float grid(float x, float w){ float d = abs(fract(x - .5) - .5) / max(fwidth(x), 1e-5); return 1. - clamp(d - w, 0., 1.); }
 void main(){
+  if (uMode != 2 && vP.y > 38. && dot(vP, uCut.xyz) < uCut.w) discard;      // it would hide the fighters
   if (uMode == 1) { o = vec4(.086, .043, .157, 1.); return; }
   if (uMode == 2) { o = vec4(.10, .03, .19, .5); return; }
   vec3 n = normalize(vN), v = uEye - vP; float dist = length(v); v /= dist; vec3 c = vC;
@@ -2245,7 +2323,7 @@ void main(){
   if (vM == 2) {
     c = mix(vec3(.66, .34, .44), vec3(.40, .20, .42), clamp((vP.z + 300.) / 900., 0., 1.));
     float line = max(grid(vP.x / 100., .5), grid(vP.z / 100., .5)); c = mix(c, c * .62, line * smoothstep(3200., 700., dist));
-    float r = length(vP.xz - vec2(900., 0.)), aa = fwidth(r), ring = max(1. - smoothstep(5., 5. + aa, abs(r - 330.)), 1. - smoothstep(2., 2. + aa, abs(r - 300.)));
+    float r = length(vP.xz - vec2(900., 210.)), aa = fwidth(r), ring = max(1. - smoothstep(5., 5. + aa, abs(r - 330.)), 1. - smoothstep(2., 2. + aa, abs(r - 300.)));
     c = mix(c, vec3(1., .77, .47), ring * .6); c += vec3(.16, .07, 0.) * smoothstep(900., 0., length(vP.xz - vec2(520., -300.)));
   } else {
     vec3 dark = c * vec3(.56, .43, .74);
@@ -2374,10 +2452,14 @@ const DUMMY = {
   brann: { wide: 32, hip: 14, chest: 26, waist: 21, neck: 11, head: 17, arm: [14, 11, 11], hand: 20,  leg: [18, 13, 11], foot: [10, 8, 24] },
 };
 const turn3 = new WeakMap();               // how far each fighter has turned round: 0 right, PI left
+const wantedTurn = f => (f.facing > 0 ? 0 : Math.PI) - axis.th - offLine(f);
+/* Where a fighter is on the roof, between two logic steps. */
+function spot(f, alpha) { const a = ground(f.px, 0, axis.prev), b = ground(f.x); return [lerp(a[0], b[0], alpha), lerp(a[1], b[1], alpha)]; }
 function addFighter(g, f, alpha) {
-  const D = DUMMY[f.id], L = lookOf(f), an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), X = lerp(f.px, f.x, alpha), Y = -lerp(f.py, f.y, alpha);
-  const th = turn3.get(f) ?? (f.facing > 0 ? 0 : Math.PI), c = Math.cos(th), n = Math.sin(th), rattle = f.state === 'hit' && game.hitstop > 0 ? (game.hitstop % 2 ? 4 : -4) : 0;
-  const at = (p, z = 0) => [X + rattle + p[0] * c + z * n, Y - p[1], -p[0] * n + z * c];
+  const D = DUMMY[f.id], L = lookOf(f), an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), Y = -lerp(f.py, f.y, alpha), [X, Z] = spot(f, alpha);
+  const step = f.state === 'step' ? Math.sin(clamp(f.t / f.cfg.step.move, 0, 1) * Math.PI) : 0, lean = step * 0.3 * f.stepDir * f.facing;
+  const th = (turn3.get(f) ?? wantedTurn(f)) + sweep(f), c = Math.cos(th), n = Math.sin(th), rattle = f.state === 'hit' && game.hitstop > 0 ? (game.hitstop % 2 ? 4 : -4) : 0;
+  const at = (p, z = 0) => { z -= p[1] * lean; return [X + rattle + p[0] * c + z * n, Y - p[1], Z - p[0] * n + z * c]; };
   const white = f.flash > 0, m = white ? MAT.flat : MAT.plain, tint = q => white ? [1, 1, 1] : q, skin = tint(rgb('#efe9fb')), main = tint(rgb(L.main)), dark = tint(rgb(L.dark));
   const cap = (a, ra, b, rb, col) => g.capsule(a, ra, b, rb, col, m), ball = (a, r, col) => cap(a, r, a, r, col);
   // torso
@@ -2392,7 +2474,7 @@ function addFighter(g, f, alpha) {
   }
   // legs
   for (const [hj, kn, an_, fa, z] of [[s.hj1, s.kn1, s.an1, s.fa1, -1], [s.hj2, s.kn2, s.an2, s.fa2, 1]]) {
-    const w = D.hip * 1.1; cap(at(hj, z * w), D.leg[0], at(kn, z * w), D.leg[1], skin); ball(at(kn, z * w), D.leg[1] * 1.28, dark); cap(at(kn, z * w), D.leg[1], at(an_, z * w), D.leg[2], skin);
+    const w = D.hip * (1.1 + step * 0.9); cap(at(hj, z * w), D.leg[0], at(kn, z * w), D.leg[1], skin); ball(at(kn, z * w), D.leg[1] * 1.28, dark); cap(at(kn, z * w), D.leg[1], at(an_, z * w), D.leg[2], skin);
     const toe = [an_[0] + Math.cos(fa) * D.foot[2], an_[1] + Math.sin(fa) * D.foot[2]]; cap(at(an_, z * w), D.foot[0], at(toe, z * w), D.foot[1], main);
   }
   if (f.id === 'nagi') {
@@ -2403,40 +2485,44 @@ function addFighter(g, f, alpha) {
 const trailData = new Float32Array(7 * 6 * 400); let trailN = 0;
 function addTrail(f) {
   const t = f.anim.trail, L = lookOf(f), blade = f.id === 'nagi', z = 12 * f.facing, main = rgb(L.main), hot = blade ? [1, 1, 1] : rgb(L.tip);
-  const put = (p, c, a) => { if (trailN >= 2394) return; const k = trailN++ * 7; trailData[k] = p[0]; trailData[k + 1] = -p[1]; trailData[k + 2] = z; trailData[k + 3] = c[0]; trailData[k + 4] = c[1]; trailData[k + 5] = c[2]; trailData[k + 6] = a; };
+  const [X, Z] = ground(f.x), dir = axis.th + offLine(f);
+  const put = (p, c, a, turn) => { if (trailN >= 2394) return; const k = trailN++ * 7, C = Math.cos(dir - turn), N = Math.sin(dir - turn), u = p[0] - f.x; trailData[k] = X + u * C - z * N; trailData[k + 1] = -p[1]; trailData[k + 2] = Z + u * N + z * C; trailData[k + 3] = c[0]; trailData[k + 4] = c[1]; trailData[k + 5] = c[2]; trailData[k + 6] = a; };
   for (let i = 1; i < t.length; i++) {
     if (t[i].cut) continue; const fade = clamp(1 - t[i].age / 6, 0, 1), p = t[i - 1], q = t[i], lo = blade ? 1 - fade : 0.5 - fade * 0.5, hi = blade ? 1 : 0.5 + fade * 0.5;
     for (const [k0, k1, c, a] of [[lo, hi, main, 0.7 * fade], [lerp(lo, hi, blade ? 0.55 : 0.3), blade ? hi : lerp(lo, hi, 0.7), hot, 0.9 * fade]]) {
-      const A = between(p.a, p.b, k0), B = between(p.a, p.b, k1), C = between(q.a, q.b, k1), D = between(q.a, q.b, k0); for (const e of [A, B, C, A, C, D]) put(e, c, a);
+      const A = between(p.a, p.b, k0), B = between(p.a, p.b, k1), C = between(q.a, q.b, k1), D = between(q.a, q.b, k0); for (const [e, w] of [[A, p], [B, p], [C, q], [A, p], [C, q], [D, q]]) put(e, c, a, w.turn);
     }
   }
 }
 
 /* ---------- Camera ---------- */
-const cam3 = { who: null, x: 900, y: 200, w: 1280, yaw: 0, eye: [0, 0, 0], vp: new Float32Array(16), R: [1, 0, 0], U: [0, 1, 0], F: [0, 0, -1] };
+const cam3 = { who: null, x: 900, z: 0, w: 1280, yaw: 0, eye: [0, 0, 0], vp: new Float32Array(16), R: [1, 0, 0], U: [0, 1, 0], F: [0, 0, -1] };
 function wantedView() {
   const [a, b] = game.fighters, G = game, t = G.clock, top = Math.max(-a.y + a.cfg.hurt.h, -b.y + b.cfg.hurt.h);
   const w = Math.max(clamp(Math.abs(a.x - b.x) + VIEW3D.room, VIEW3D.minWidth, VIEW3D.maxWidth), (top + 70) / 0.68 * 16 / 9);
-  const v = { x: clamp((a.x + b.x) / 2, 380, 1420), w, yaw: ((a.x + b.x) / 2 - 900) * -0.00016 + Math.sin(t * 0.005) * 0.035 };
+  const [X, Z] = ground((a.x + b.x) / 2), flat = Math.cos(axis.th) ** 2;     // stay off the roof's ends, unless looking along it
+  const v = { x: lerp(X, clamp(X, 380, 1420), flat), z: Z, w, yaw: (X - 900) * -0.00016 * Math.cos(axis.th) + Math.sin(t * 0.005) * 0.035 };
   const star = G.fighters.find(f => f.state === 'attack' && f.moveName === 'special');
   if (G.demo) v.yaw = Math.sin(t * 0.006) * 0.6;
   else if (G.phase === 'intro') { const k = 1 - easeOut(G.phaseT / (CONFIG.match.introFrames * 0.75)); v.yaw += k * VIEW3D.introTurn * (G.round % 2 ? 1 : -1); v.w *= 1 - k * 0.3; }
   else if (star) { v.yaw = -star.facing * VIEW3D.specialTurn; v.w *= 0.92; }
   else if (G.phase === 'roundEnd' || G.phase === 'matchEnd') { const k = G.phase === 'matchEnd' ? 1 : easeOut(G.phaseT / 150); v.yaw += (G.roundWinner ? -1 : 1) * VIEW3D.koTurn * k; v.w *= 1 - 0.12 * k; }
+  v.yaw -= axis.th;                                     // always look at the fight from the side
   return v;
 }
 function stepCamera() {
   const v = wantedView(), snap = cam3.who !== game.fighters[0], k = snap || game.phase === 'intro' ? 1 : VIEW3D.follow;
-  cam3.who = game.fighters[0]; for (const n of ['x', 'w', 'yaw']) cam3[n] += (v[n] - cam3[n]) * k;
-  for (const f of game.fighters) { const want = f.facing > 0 ? 0 : Math.PI, now = turn3.get(f) ?? want; turn3.set(f, now + clamp(want - now, -0.42, 0.42)); }
+  cam3.who = game.fighters[0]; for (const n of ['x', 'z', 'w', 'yaw']) cam3[n] += (v[n] - cam3[n]) * k;
+  for (const f of game.fighters) { const want = wantedTurn(f), now = turn3.get(f) ?? want; turn3.set(f, now + clamp(want - now, -0.42, 0.42)); }
 }
 function aimCamera() {
   const w = cam3.w / (1 + fx.zoom), h = w * 9 / 16, tan = Math.tan(VIEW3D.fov * Math.PI / 360), d = h / 2 / tan, s = settings.shake ? fx.shake : 0, t = game.clock, pull = clamp(fx.zoom * 3, 0, 0.6);
-  const at = [lerp(cam3.x, fx.zoomX || cam3.x, pull) + Math.sin(t * 2.4) * s, h * 0.3 + Math.cos(t * 3.1) * s * 0.7, 0], cp = Math.cos(VIEW3D.pitch);
+  const zoom = fx.zoomX ? ground(fx.zoomX) : [cam3.x, cam3.z], jolt = Math.sin(t * 2.4) * s;
+  const at = [lerp(cam3.x, zoom[0], pull) + jolt * Math.cos(cam3.yaw), h * 0.3 + Math.cos(t * 3.1) * s * 0.7, lerp(cam3.z, zoom[1], pull) - jolt * Math.sin(cam3.yaw)], cp = Math.cos(VIEW3D.pitch);
   const back = [Math.sin(cam3.yaw) * cp, Math.sin(VIEW3D.pitch), Math.cos(cam3.yaw) * cp], eye = V.add(at, V.mul(back, d)), R = V.norm(V.cross([0, 1, 0], back)), U = V.cross(back, R), near = 40, far = 22000;
   const view = new Float32Array([R[0], U[0], back[0], 0, R[1], U[1], back[1], 0, R[2], U[2], back[2], 0, -V.dot(R, eye), -V.dot(U, eye), -V.dot(back, eye), 1]);
   const proj = new Float32Array([1 / (tan * 16 / 9), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
-  cam3.vp = mul4(proj, view); cam3.eye = eye; cam3.F = V.mul(back, -1); cam3.R = V.mul(R, tan * 16 / 9); cam3.U = V.mul(U, tan); cam3.px = 2 * tan / 720;
+  cam3.vp = mul4(proj, view); cam3.eye = eye; cam3.F = V.mul(back, -1); cam3.R = V.mul(R, tan * 16 / 9); cam3.U = V.mul(U, tan); cam3.px = 2 * tan / 720; cam3.cut = d - 130;
 }
 /* World point -> place on the 1280x720 canvas. y is height above the roof. */
 function project(x, y, z = 0) {
@@ -2444,8 +2530,10 @@ function project(x, y, z = 0) {
   return [640 + 640 * (m[0] * x + m[4] * y + m[8] * z + m[12]) / w, 360 - 360 * (m[1] * x + m[5] * y + m[9] * z + m[13]) / w];
 }
 /* Runs flat drawing code that uses fight coordinates, placed and scaled as seen at (x, y). */
-function at3D(x, y, fn) {
-  const F = CONFIG.stage.floorY, p = project(x, F - y), a = project(x + 1, F - y), b = project(x, F - y - 1), ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1];
+function at3D(x, y, fn, side = 0) { flatAt(ground(x, side), axis.th, x, y, fn); }
+/* The same for a picture that stands on roof point G and faces along th. */
+function flatAt([X, Z], th, x, y, fn) {
+  const F = CONFIG.stage.floorY, p = project(X, F - y, Z), a = project(X + Math.cos(th), F - y, Z + Math.sin(th)), b = project(X, F - y - 1, Z), ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1];
   ctx.save(); ctx.transform(ax, ay, bx, by, p[0] - ax * x - bx * y, p[1] - ay * x - by * y); fn(); ctx.restore();
 }
 
@@ -2464,25 +2552,25 @@ function watchSpeed(now) {
 /* ---------- Drawing the scene ---------- */
 const S3 = {};
 function setup3D() {
-  const names = ['uVP', 'uOut', 'uL', 'uS', 'uEye', 'uMode'];
+  const names = ['uVP', 'uOut', 'uL', 'uS', 'uEye', 'uCut', 'uMode'];
   S3.main = program(VS, FS, names); S3.sky = program(SKY_VS, SKY_FS, ['uR', 'uU', 'uF', 'uS']); S3.trail = program(TRAIL_VS, TRAIL_FS, ['uVP']);
-  S3.roof = buildRoof(); S3.city = buildCity(); S3.live = limbMesh(); S3.limb = program(LIMB_VS, FS, names); S3.net = program(VS, FENCE_FS, ['uVP', 'uMode']); S3.empty = gl.createVertexArray();
+  S3.roof = buildRoof(); S3.city = buildCity(); S3.live = limbMesh(); S3.limb = program(LIMB_VS, FS, names); S3.net = program(VS, FENCE_FS, ['uVP', 'uCut', 'uMode']); S3.empty = gl.createVertexArray();
   S3.tvao = gl.createVertexArray(); S3.tb = gl.createBuffer(); gl.bindVertexArray(S3.tvao); gl.bindBuffer(gl.ARRAY_BUFFER, S3.tb); gl.bufferData(gl.ARRAY_BUFFER, trailData.byteLength, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
 }
 function draw3D(alpha) {
   aimCamera();
-  const L = V.norm(VIEW3D.light), S = V.norm(VIEW3D.sun), g = S3.live.limbs;
+  const L = V.norm(VIEW3D.light), S = V.norm(VIEW3D.sun), g = S3.live.limbs, F = cam3.F, cut = [F[0], 0, F[2], F[0] * cam3.eye[0] + F[2] * cam3.eye[2] + cam3.cut];   // anything nearer than this hides the fight
   gl.viewport(0, 0, canvas3.width, canvas3.height); gl.clearColor(0.1, 0.05, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
   g.clear(); game.fighters.forEach(f => { if (!f.anim) animate(f); addFighter(g, f, alpha); }); const bodies = g.n;
-  for (const x of AIR_UNITS) for (let q = 0; q < 4; q++) { const a = game.clock * 0.19 + x + q * Math.PI / 2; g.capsule([x, 46, -190], 5, [x + Math.cos(a) * 28, 46 + Math.sin(a) * 28, -190], 7, rgb('#d8a0bc')); }
+  for (const x of AIR_UNITS) if (cam3.F[0] * x + cam3.F[2] * -190 > cut[3]) for (let q = 0; q < 4; q++) { const a = game.clock * 0.19 + x + q * Math.PI / 2; g.capsule([x, 46, -190], 5, [x + Math.cos(a) * 28, 46 + Math.sin(a) * 28, -190], 7, rgb('#d8a0bc')); }
   gl.bindBuffer(gl.ARRAY_BUFFER, S3.live.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.v, 0, g.n * LIMB_FLOATS);
-  const use = M => { gl.useProgram(M.p); gl.uniformMatrix4fv(M.uVP, false, cam3.vp); gl.uniform3fv(M.uL, L); gl.uniform3fv(M.uS, S); gl.uniform3fv(M.uEye, cam3.eye); gl.uniform1f(M.uOut, VIEW3D.outline * cam3.px); return M; };
+  const use = M => { gl.useProgram(M.p); gl.uniformMatrix4fv(M.uVP, false, cam3.vp); gl.uniform3fv(M.uL, L); gl.uniform3fv(M.uS, S); gl.uniform3fv(M.uEye, cam3.eye); gl.uniform4fv(M.uCut, M === S3.limb ? [0, 0, 0, -1] : cut); /* fighters are never left out */ gl.uniform1f(M.uOut, VIEW3D.outline * cam3.px); return M; };
   // nearest things first, so hidden pixels are skipped; mode 0 = surface, 1 = outline, 2 = shadow
   const limb = use(S3.limb); gl.uniform1i(limb.uMode, 0); drawLimbs(S3.live, g.n); gl.uniform1i(limb.uMode, 1); gl.cullFace(gl.FRONT); drawLimbs(S3.live, g.n);
   const M = use(S3.main); gl.uniform1i(M.uMode, 1); drawMesh(S3.roof); gl.cullFace(gl.BACK); gl.uniform1i(M.uMode, 0); gl.disable(gl.CULL_FACE); drawMesh(S3.roof);
-  gl.useProgram(S3.net.p); gl.uniformMatrix4fv(S3.net.uVP, false, cam3.vp); gl.uniform1i(S3.net.uMode, 0); drawMesh(S3.fence);
+  gl.useProgram(S3.net.p); gl.uniformMatrix4fv(S3.net.uVP, false, cam3.vp); gl.uniform4fv(S3.net.uCut, cut); gl.uniform1i(S3.net.uMode, 0); drawMesh(S3.fence);
   gl.useProgram(M.p); gl.enable(gl.CULL_FACE); drawMesh(S3.city);
   gl.useProgram(S3.sky.p); gl.uniform3fv(S3.sky.uR, cam3.R); gl.uniform3fv(S3.sky.uU, cam3.U); gl.uniform3fv(S3.sky.uF, cam3.F); gl.uniform3fv(S3.sky.uS, S);
   gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.bindVertexArray(S3.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
@@ -2496,18 +2584,18 @@ function draw3D(alpha) {
 function drawScene(alpha) {
   draw3D(alpha);
   const F = CONFIG.stage.floorY;
-  for (const p of fx.parts) at3D(p.x, p.y, () => drawPart(p));
+  for (const p of fx.parts) at3D(p.x, p.y, () => drawPart(p), p.z);
   for (const f of game.fighters) {
     const x = lerp(f.px, f.x, alpha), y = F + lerp(f.py, f.y, alpha);
     if (f.state === 'block') at3D(x, y - f.cfg.hurt.h / 2, () => {
       ctx.translate(x, y); ctx.scale(f.facing, 1); ctx.lineCap = 'round'; ctx.lineWidth = f.stun > 0 ? 9 : 3; ctx.strokeStyle = f.stun > 0 ? '#fff' : 'rgba(255,255,255,.4)';
       ctx.beginPath(); ctx.ellipse(0, -f.cfg.hurt.h / 2, f.cfg.push.w * 0.5 + 34, f.cfg.hurt.h * 0.56, 0, -0.9, 0.9); ctx.stroke(); });
-    if (f.state === 'attack' && f.moveName === 'special' && attackPhase(f) === 'active') { const m = f.move, reach = m.travel ? m.box.x + m.travel * (f.t - m.startup) + m.box.w * 0.55 : 74; at3D(x + f.facing * reach, y, () => drawSpecial(f, x)); }
+    if (f.state === 'attack' && f.moveName === 'special' && attackPhase(f) === 'active') { const m = f.move, reach = m.travel ? m.box.x + m.travel * (f.t - m.startup) + m.box.w * 0.55 : 74; const dir = f.aim, [X, Z] = ground(f.x), r = f.facing * reach; flatAt([X + r * Math.cos(dir), Z + r * Math.sin(dir)], dir, x + r, y, () => drawSpecial(f, x)); }
   }
   if (game.showBoxes && !game.demo) at3D((game.fighters[0].x + game.fighters[1].x) / 2, F - 90, drawBoxes);
-  drawLeaves(cam3.x - 640);
+  drawLeaves(cam3.x - 640 + cam3.yaw * -900);
   if (settings.shake && !game.demo) {
-    if (fx.lines > 0) { const p = project(fx.zoomX, F - fx.zoomY); speedLines(clamp(p[0], 200, 1080), clamp(p[1], 250, 520), fx.lines / 24 + 0.25, fx.lineColor); }
+    if (fx.lines > 0) { const [X, Z] = ground(fx.zoomX), p = project(X, F - fx.zoomY, Z); speedLines(clamp(p[0], 200, 1080), clamp(p[1], 250, 520), fx.lines / 24 + 0.25, fx.lineColor); }
     if (fx.flash > 2) { ctx.fillStyle = `rgba(255,255,255,${(fx.flash - 2) * 0.13})`; ctx.fillRect(0, 0, 1280, 720); }
   }
   if (!game.demo && !(ui.top && ui.top.id === 'result')) drawHud();

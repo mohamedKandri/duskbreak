@@ -1,5 +1,6 @@
 // GAME=3d.html node test.js ...   tests the 3D version instead of index.html
 // node test.js            rules
+// GAME=3d.html node test.js step   the sidestep, 3D version only
 // node test.js menu         every menu, driven by key presses
 // node test.js walls nagi   thousands of random wall combos (nagi or brann)
 // node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each
@@ -21,6 +22,8 @@ if(part==='walls'||part==='cpu')env.animate=()=>{};   // rules only: animation n
 const T=(n=1)=>{while(n--)tick()},A=()=>G.fighters[0],B=()=>G.fighters[1];
 const fresh=(gap,picks=['nagi','brann'])=>{G.picks=[...picks];pads.forEach(p=>p.clear());newMatch();T(CONFIG.match.introFrames);if(gap){A().x=900-gap/2;B().x=900+gap/2}};
 const tap=(p,a)=>{pads[p].press(a);pads[p].release(a)};
+const axis=/const axis = /.test(src)?vm.runInContext('axis',env):null,ground=axis&&env.ground;
+const offRoof=f=>{if(!axis)return f.x<50||f.x>1750;const[X,Z]=ground(f.x),S=CONFIG.stage;return X<49||X>1751||Z<S.back-1||Z>S.front+1};
 const other=id=>id==='nagi'?'brann':'nagi';
 let fails=0;const ok=(name,c,info='')=>{if(!c)fails++;console.log((c?'PASS ':'FAIL ')+name+(info!==''?'  '+JSON.stringify(info):''))};
 
@@ -82,6 +85,28 @@ G.mode='training';fresh(95);G.mode='training';tap(0,'heavy');T(100);ok('training
 for(const m of ['easy','normal','hard']){G.mode=m;fresh();pads[1].press('left');let acted=0,low=1e9;for(let i=0;i<900;i++){T();low=Math.min(low,A().hp);if(B().state==='attack')acted=1}ok('CPU '+m+' attacks an idle player',acted&&low<A().cfg.health,low)}
 G.mode='2p';render(1);
 }
+if(part==='step'){
+const far=()=>Math.abs(A().x-B().x),spot=f=>ground(f.x).map(v=>Math.round(v)),step=(p,down)=>{if(down)pads[p].press('down');tap(p,'dash');T();if(down)pads[p].release('down')};
+for(const id of ['nagi','brann']){const q=CONFIG.fighters[id].step;
+  for(const down of [0,1]){fresh(200,[id,'brann']);const w=spot(B()),g=far();if(down){pads[0].press('down');T(3)}step(0,down);const seen=A().state;T(q.frames+2);
+    ok(`${id} steps ${down?'toward':'away from'} the viewer, distance kept, opponent stays`,seen==='step'&&A().state==='idle'&&Math.abs(far()-g)<1&&spot(B()).join()===w.join()&&(spot(A())[1]>w[1])===!!down,{A:spot(A()),B:spot(B())})}
+  fresh(200,[id,'brann']);pads[0].press('right');step(0);ok(id+' still dashes with a direction held',A().state==='dash'&&axis.th===0);
+  fresh(200,[id,'brann']);step(0);T(q.cancelFrom-4);tap(0,'light');T(7);ok(id+' can attack out of a sidestep',A().state==='attack'&&Math.abs(A().aim-axis.th)<.6);
+  fresh(300,[id,'brann']);for(let i=0;i<14;i++){step(0);T(q.frames+3)}ok(id+' can walk all the way round',Math.abs(axis.th)>2&&!offRoof(A())&&!offRoof(B()),+axis.th.toFixed(1));
+}
+// which attacks miss a sidestep that starts n frames after them, standing close?
+const table={};for(const att of ['nagi','brann'])for(const mv of ['light','heavy','special'])for(const def of ['nagi','brann']){let miss='';for(let n=0;n<=(mv==='special'?20:CONFIG.fighters[att].attacks[mv].startup);n+=2){fresh(mv==='special'?300:120,[att,def]);const hp=B().hp;A().energy=100;if(n===0&&mv!=='special')tap(1,'dash');tap(0,mv);
+    if(mv==='special'){while(G.cutins.length||A().state!=='attack')T();T(n);tap(1,'dash')}else if(n){T(n);tap(1,'dash')}T(150);miss+=B().hp===hp?'o':'x'}table[`${att} ${mv} vs ${def}`]=miss}
+console.log(table);
+ok('a sidestep in time beats the heavy of Brann',['nagi','brann'].every(d=>/^ooo/.test(table['brann heavy vs '+d])));
+ok('the wide slash of Nagi catches a sidestep',['nagi','brann'].every(d=>!/o/.test(table['nagi heavy vs '+d])));
+ok('stepping too late gets hit',['nagi','brann'].every(d=>/x$/.test(table['brann heavy vs '+d])));
+ok('both specials can be sidestepped',['nagi','brann'].every(a=>['nagi','brann'].some(d=>/o/.test(table[a+' special vs '+d]))));
+fresh(200);step(0);T(30);const th=axis.th;B().hp=1;A().x=B().x+95*Math.sign(A().x-B().x);tap(0,'light');T(20);ok('hits land normally on a turned line',G.phase==='roundEnd'&&th!==0);T(400);ok('next round starts on the straight line',axis.th===0&&G.round===2&&A().x===690&&B().x===1110);
+for(const [x,name] of [[60,'left'],[1740,'right']]){fresh(200,['brann','nagi']);B().x=x;A().x=x+(x<900?120:-120);let bad=0;for(let i=0;i<30;i++){step(i%2,i%3===0);for(let k=0;k<27;k++){T();if(offRoof(A())||offRoof(B())||far()<20)bad++}}ok('nobody leaves the roof or overlaps in the '+name+' corner',!bad,bad)}
+fresh(200);G.mode='hard';G.cpu=['hard','hard'];let steps=0,was='';for(let i=0;i<15000;i++){T();if(A().state==='step'&&was!=='step')steps++;was=A().state;if(G.phase==='matchEnd'){newMatch();G.cpu=['hard','hard']}}ok('the computer uses it',steps>2,steps);
+G.mode='2p';render(1);
+}
 if(part==='menu'){
 const key=(c,up=1)=>{const e={code:c,key:c.replace('Key','').toLowerCase(),preventDefault(){}};on.keydown.forEach(f=>f(e));if(up)on.keyup.forEach(f=>f(e))};
 const adv=(n=1)=>{while(n--)advance();render(1)},top=()=>ui.top&&ui.top.id;
@@ -113,7 +138,7 @@ let bad=0,ov=0,st={};const frames=+arg[1]||100000;const acts=['left','right','up
 const p=[['nagi','brann'],['brann','nagi'],['nagi','nagi'],['brann','brann']][+arg[0]||0];fresh(0,p);for(let i=0;i<frames;i++){
   for(const q of pads){const a=acts[Math.random()*8|0];Math.random()<.5?q.press(a):q.release(a)}
   if(G.phase==='matchEnd')newMatch();T();stepFx();if(i%200===0)render(.5);
-  for(const f of G.fighters){st[f.state==='attack'?f.moveName:f.state]=1;if(!isFinite(f.x+f.y+f.vx+f.vy+f.hp+f.energy)||f.x<50||f.x>1750||f.y>0||f.hp<0||f.energy<0||f.energy>100||(f.t>400&&!['idle','win','down','run','block'].includes(f.state)))bad++}}
+  for(const f of G.fighters){st[f.state==='attack'?f.moveName:f.state]=1;if(!isFinite(f.x+f.y+f.vx+f.vy+f.hp+f.energy)||offRoof(f)||f.y>0||f.hp<0||f.energy<0||f.energy>100||(f.t>400&&!['idle','win','down','run','block'].includes(f.state)))bad++}}
 ok('fuzz '+p+': '+frames+' frames',!bad,{bad,seen:Object.keys(st).length+' states/moves'});
 }
 if(part==='cpu'){
