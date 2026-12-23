@@ -2,6 +2,7 @@
 // node test.js            rules
 // GAME=3d.html node test.js step   the sidestep, 3D version only
 // node test.js menu         every menu, driven by key presses
+// GAME=3d.html node test.js phones   what two phones can do in the menus and in a fight, both versions
 // node test.js walls nagi   thousands of random wall combos (nagi or brann)
 // node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each
 // node test.js cpu nagi brann hard hard 60   CPU against CPU, 60 matches
@@ -122,10 +123,33 @@ key('ArrowDown');key('Enter');ok('options',top()==='options');const m=settings.m
 adv(5);on.blur.forEach(f=>f());ok('leaving the window pauses',top()==='pause');key('Escape');adv(2);
 for(let r=0;r<2;r++){let g=0;while(G.phase!=='fight'&&g++<600)adv();for(const f of G.fighters)f.y=f.vy=f.vx=0;G.fighters[1].hp=1;G.fighters[0].x=900;G.fighters[1].x=990;G.fighters[1].invuln=0;G.fighters[1].state='idle';G.fighters[0].state='idle';G.cpu=[null,null];pads[1].clear();key('KeyF');g=0;while(G.phase==='fight'&&g++<200)adv();if(!r)ok('K.O. runs in slow motion',G.slow>40,G.slow);g=0;while(G.phase==='roundEnd'&&g++<600)adv()}
 adv(3);ok('result menu after the match',top()==='result'&&G.wins[0]===2,G.wins);key('Enter');adv(2);ok('rematch',!ui.top&&G.wins.join()==='0,0'&&G.cpu[1]==='hard');
-key('Escape');ui.top.index=4;key('Enter');adv(5);ok('quit to title',top()==='main'&&G.demo);
-key('ArrowDown');key('Enter');key('Enter');adv(2);key('Enter');adv(45);ok('two players: no CPU',!ui.top&&G.mode==='2p'&&G.cpu.every(c=>!c));
+key('Escape');ui.top.index=axis?5:4;key('Enter');adv(5);ok('quit to title',top()==='main'&&G.demo);
+key('ArrowDown');key('Enter');key(axis?'KeyF':'Enter');adv(2);key(axis?'KeyK':'Enter');adv(45);ok('two players: no CPU',!ui.top&&G.mode==='2p'&&G.cpu.every(c=>!c));
 adv(90);const e={code:'Numpad1',key:'1',preventDefault(){}};on.keydown.forEach(f=>f(e));adv(2);ok('player 2 number pad works',G.fighters[1].state==='attack');
 adv(60);let worst=0;for(let i=0;i<400;i++){for(const f of G.fighters)f.energy=100;key(['KeyT','KeyO','KeyG','KeyL','KeyF','KeyK'][i%6]);adv(4);worst=Math.max(worst,fx.parts.length)}ok('effects stay within their limit',worst<=260,worst);
+}
+if(part==='phones'){
+const told=[{},{}],s={readyState:1,send(t){const m=JSON.parse(t);Object.assign(told[m.to],m.msg)}};let every=[];env.gameSocket=()=>s;env.setInterval=f=>every.push(f);env.location={host:''};
+vm.runInContext(fs.readFileSync(path.join(__dirname,'phone/link.js'),'utf8'),env);const hear=m=>s.onmessage({data:JSON.stringify(m)}),say=()=>every.forEach(f=>f()),adv=(n=1)=>{while(n--)advance();render(1);say()};
+const B={left:1,right:2,jump:4,block:8,ok:16,back:32,dash:64,up:256,down:512},push=(seat,...b)=>{hear({t:'pad',seat,mask:b.reduce((a,k)=>a|B[k],0)});adv();},press=(seat,...b)=>{push(seat,...b);push(seat)},top=()=>ui.top&&ui.top.id;
+hear({t:'hello',links:[{name:'x',url:'http://x/y'}]});hear({t:'seats',seats:[true,true]});
+const choose=()=>{env.openTitle();adv(2);press(0,'down');press(0,'ok')};
+choose();ok('stick down and OK open the fighter choice for two',top()==='select');
+if(axis){
+  const was=[...pick.chosen];press(1,'right');ok('player 2 changes only player 2',pick.chosen[0]===was[0]&&pick.chosen[1]!==was[1],pick.chosen);press(0,'left');ok('player 1 changes only player 1, at the same time',pick.chosen[0]!==was[0]&&pick.chosen[1]!==was[1],pick.chosen);
+  ok('each phone shows its own fighter',told.every((t,i)=>t.choose&&t.name===CONFIG.fighters[pick.chosen[i]].name),told.map(t=>t.name));
+  press(1,'ok');press(1,'ok');press(1,'right');ok('pressing OK twice does not choose for the other',pick.ready.join()==='false,true'&&top()==='select'&&told[1].ready);
+  press(0,'back');ok('back by a player who is not ready leaves',top()!=='select');
+  choose();press(1,'ok');press(1,'back');ok('back takes "ready" back',!pick.ready[1]&&top()==='select');press(0,'right');const want=[...pick.chosen];press(0,'ok');press(1,'ok');adv(45);
+  ok('both ready: the match starts with both choices',!ui.top&&G.mode==='2p'&&G.fighters.map(f=>f.id).join()===want.join(),want);
+}else{const was=pick.chosen[0];press(1,'right');ok('in turns: player 2 has to wait',pick.chosen[0]===was);press(0,'ok');press(0,'ok');ok('player 1 cannot confirm for player 2',top()==='select'&&pick.side===1);press(1,'ok');adv(45);ok('match starts',!ui.top&&G.mode==='2p')}
+adv(200);
+for(const i of [0,1]){const f=G.fighters[i];
+  if(axis){for(const [k,sign] of [['up',-1],['down',1]]){const z=()=>env.ground(f.x)[1],z0=z(),th=axis.th;let n=0,was='';push(i,k);for(let q=0;q<70;q++){adv();if(f.state==='step'&&was!=='step')n++;was=f.state}push(i);adv(40);ok(`player ${i+1}: stick ${k} held keeps moving in depth`,n>=3&&f.stepDir===sign&&f.state==='idle'&&f.grounded,n)}
+    push(i,'jump');adv(3);ok(' the jump button still jumps',f.state==='jump');push(i);adv(90);push(i,'block');adv(3);ok(' and block still blocks',f.state==='block');push(i);adv(20)}
+  else{push(i,'up','right');adv(3);ok(`player ${i+1}: stick up jumps in the 2D game`,f.state==='jump');push(i);adv(90);push(i,'down');adv(3);ok(' stick down blocks',f.state==='block');push(i);adv(20)}}
+hear({t:'menu',seat:1});ok('either phone can pause',top()==='pause');if(axis){env.changeFighters();adv(2);ok('pause menu leads back to the choice, both free',top()==='select'&&pick.both&&!pick.ready.some(Boolean));
+  hear({t:'seats',seats:[true,false]});const a=pick.chosen[1];on.keydown.forEach(f=>f({code:'KeyD',key:'d',preventDefault(){}}));ok('one phone: the keyboard is the other player',pick.chosen[1]!==a)}
 }
 if(part==='walls'){
 // strongest scripted damage, and can a combo at the wall go on forever?

@@ -39,7 +39,7 @@
 </head>
 <body>
 <div id="pad">
-  <div id="stick"><div id="ring"><i>JUMP</i><i>BLOCK</i><div id="knob"></div></div></div>
+  <div id="stick"><div id="ring"><i id="up"></i><i id="down"></i><div id="knob"></div></div></div>
   <div class="b" id="light"   data-a="4" style="--c:#7df0dc; right:calc(var(--u)*37.5); bottom:calc(var(--u)*3.5)">LIGHT</div>
   <div class="b" id="heavy"   data-a="5" style="--c:#ff7a3c; right:calc(var(--u)*19.5); bottom:calc(var(--u)*3.5)">HEAVY</div>
   <div class="b" id="jump"    data-a="2" style="--c:#c9b8e6; right:calc(var(--u)*37.5); bottom:calc(var(--u)*22)">JUMP</div>
@@ -51,7 +51,7 @@
 </div>
 <!--ONLINE-->
 <script>
-const $ = id => document.getElementById(id), LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8;
+const $ = id => document.getElementById(id), LEFT = 1, RIGHT = 2, UP = 256, DOWN = 512;
 const id = (() => { try { return sessionStorage.id || (sessionStorage.id = Math.random().toString(36).slice(2) + Date.now().toString(36)); } catch { return Math.random().toString(36).slice(2) + Date.now().toString(36); } })();
 let ws = null, sent = 0, seat = -1, gameOn = false, refused = false, turned = false;
 const fingers = new Map();        // pointer id -> { stick, x, y } or { button }
@@ -64,7 +64,9 @@ function stickBits(f) {
   let dx = f.x - f.x0, dy = f.y - f.y0; if (turned) [dx, dy] = [dy, -dx];
   const R = $('ring').offsetWidth / 2, d = Math.hypot(dx, dy), k = d > R * 0.62 ? R * 0.62 / d : 1; $('knob').style.transform = `translate(${dx * k}px, ${dy * k}px)`;
   if (d < R * 0.24) return 0;
-  const a = Math.atan2(-dy, dx) * 180 / Math.PI, near = (t, w) => Math.abs((a - t + 540) % 360 - 180) < w;      // left and right are wide, up and down narrower
+  const a = Math.atan2(-dy, dx) * 180 / Math.PI, near = (t, w) => Math.abs((a - t + 540) % 360 - 180) < w;
+  // moving in depth is one thing at a time; in the 2D game up and down mix with left and right, to jump forward
+  if (me.deep) return near(0, 52) ? RIGHT : near(180, 52) ? LEFT : a > 0 ? UP : DOWN;
   return (near(0, 62) ? RIGHT : 0) | (near(180, 62) ? LEFT : 0) | (near(90, 50) ? UP : 0) | (near(-90, 50) ? DOWN : 0);
 }
 function update() {
@@ -105,8 +107,9 @@ function hear(m) {
   if (m.seat !== undefined) { seat = m.seat; gameOn = m.game; me = {}; sent = 0; status(); update(); }
   else me = m;
   document.documentElement.style.setProperty('--me', me.color || (seat ? '#ff6a2b' : '#1fd6b8'));
-  $('who').textContent = `PLAYER ${seat + 1}` + (me.name ? ` · ${me.name}` : '');
-  $('light').textContent = me.menu ? 'OK' : 'LIGHT'; $('heavy').textContent = me.menu ? 'BACK' : 'HEAVY'; $('menu').textContent = me.menu ? 'BACK' : 'PAUSE';
+  $('who').textContent = `PLAYER ${seat + 1}` + (me.name ? me.choose && !me.ready ? ` · ◀ ${me.name} ▶` : ` · ${me.name}` : '');
+  $('up').textContent = me.menu ? '' : me.deep ? 'STEP IN' : 'JUMP'; $('down').textContent = me.menu ? '' : me.deep ? 'STEP OUT' : 'BLOCK';
+  $('light').textContent = me.ready ? 'READY' : me.menu ? 'OK' : 'LIGHT'; $('heavy').textContent = me.menu ? 'BACK' : 'HEAVY'; $('menu').textContent = me.menu ? 'BACK' : 'PAUSE';
   for (const b of ['jump', 'dash', 'special', 'block']) $(b).classList.toggle('off', !!me.menu);
   $('special').classList.toggle('full', !!me.full); if (!me.menu && !me.full) $('special').classList.add('off');
 }

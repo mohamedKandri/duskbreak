@@ -27,8 +27,9 @@ function ws(p, host = '127.0.0.1', origin) {
     let a = await pad('one'), b = await pad('two'); await wait(60); ok('first phone is player 1, second is player 2', last(a, m => 'seat' in m).seat === 0 && last(b, m => 'seat' in m).seat === 1);
     const c = await pad('three'); await wait(60); ok('a third phone is told it is full', c.msgs.some(m => m.full) && !c.open);
     a.send('b16'); a.send('b0'); b.send('b9'); await wait(60); ok('presses arrive in order, even a very short one', pads(0).join() === '16,0' && pads(1).join() === '9', [pads(0), pads(1)]);
-    a.send('b999'); a.send('hello'); a.send('{"x":1}'); await wait(40); ok('nonsense is ignored', pads(0).every(m => m < 256) && a.open);
+    a.send('b256'); a.send('b0'); await wait(40); ok('stick up is passed on', pads(0).slice(-2).join() === '256,0'); a.send('b9999'); a.send('hello'); a.send('{"x":1}'); await wait(40); ok('nonsense is ignored', pads(0).every(m => m < 1024) && a.open);
     g.send(JSON.stringify({ to: 1, msg: { name: 'BRANN', long: 'x'.repeat(200) } })); await wait(40); ok('game can talk to one phone', b.msgs.some(m => m.name === 'BRANN') && !a.msgs.some(m => m.name));
+    for (let n = 120; n < 135; n++) { const t = JSON.stringify({ to: 1, msg: { len: n, x: '' } }); g.send(t.replace('""', '"' + 'x'.repeat(n - t.length) + '"')); } await wait(40); ok('messages of every length around 127 arrive', b.msgs.filter(m => m.len).length === 15 && g.open, b.msgs.filter(m => m.len).length);
     a.send('side'); await wait(60); ok('switch side swaps both phones', last(a, m => 'seat' in m).seat === 1 && last(b, m => 'seat' in m).seat === 0);
     const a2 = await pad('one'); await wait(60); ok('a phone that reloads keeps its side', last(a2, m => 'seat' in m).seat === 1 && !a.open);
     b.kill(); await wait(60); ok('a closed phone is reported', g.msgs.some(m => m.t === 'left' && m.seat === 0));

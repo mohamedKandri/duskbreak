@@ -49,8 +49,9 @@ function openSocket(req, socket, onText, onClose) {
     if (!open) return; buf = Buffer.concat([buf, d]);
     while (buf.length >= 2) {
       const op = buf[0] & 15; let n = buf[1] & 127, at = 2;
+      if (n === 127) { socket.destroy(); return done(); }                 // 127 is a mark for huge messages, not a length
       if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); at = 4; }
-      if (n === 127 || n > 4096 || !(buf[0] & 128) || !(buf[1] & 128)) { socket.destroy(); return done(); }   // too long, in pieces or unmasked: not ours
+      if (n > 4096 || !(buf[0] & 128) || !(buf[1] & 128)) { socket.destroy(); return done(); }   // too long, in pieces or unmasked: not ours
       if (buf.length < at + 4 + n) return;
       const mask = buf.subarray(at, at + 4), body = Buffer.from(buf.subarray(at + 4, at + 4 + n)); for (let i = 0; i < n; i++) body[i] ^= mask[i & 3];
       buf = buf.subarray(at + 4 + n);
@@ -69,7 +70,7 @@ function tellSeats() { seats.forEach((p, i) => p && p.link.send({ seat: i, game:
 function leave(p) { const i = seatOf(p); if (i < 0) return; seats[i] = null; tellGame({ t: 'left', seat: i }); tellSeats(); }
 function phoneSays(p, text) {
   p.heard = Date.now(); const i = seatOf(p); if (i < 0) return;
-  if (/^b\d{1,3}$/.test(text)) tellGame({ t: 'pad', seat: i, mask: +text.slice(1) & 255 });
+  if (/^b\d{1,3}$/.test(text)) tellGame({ t: 'pad', seat: i, mask: +text.slice(1) & 1023 });
   else if (/^p\d{1,16}$/.test(text)) p.link.send('q' + text.slice(1));
   else if (text === 'menu') tellGame({ t: 'menu', seat: i });
   else if (text === 'side') { tellGame({ t: 'pad', seat: 0, mask: 0 }); tellGame({ t: 'pad', seat: 1, mask: 0 }); seats.reverse(); tellSeats(); }

@@ -1,7 +1,10 @@
 /* Phones as controllers. play.js adds this to the game page; without it the game works as before. */
 (() => {
-  const ACTIONS = ['left', 'right', 'up', 'down', 'light', 'heavy', 'dash', 'special'];
-  const MENU_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', light: 'Enter', heavy: 'Escape' };
+  const ACTIONS = ['left', 'right', 'up', 'down', 'light', 'heavy', 'dash', 'special', 'in', 'out'];      // in and out: the stick pushed up and down
+  const MENU_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', light: 'Enter', heavy: 'Escape', in: 'ArrowUp', out: 'ArrowDown' };
+  const DEEP = typeof stickStep === 'function';                     // the 3D game: the stick moves in depth. In the 2D game it jumps and blocks
+  const together = () => ui.top && ui.top.id === 'select' && game.nextMode === '2p';
+  const mayPress = seat => !together() || pick.both || pick.side === seat || pick.side > 1;      // the 2D game still chooses in turns: only the phone whose turn it is
   const phones = { links: [], at: 0, seats: [false, false], masks: [0, 0], online: false, note: '', noteT: 0, sent: ['', ''] };
   window.PHONES = phones;
   let socket = null;
@@ -11,10 +14,11 @@
 
   /* ---------- What phones press ---------- */
   function setMask(seat, mask) {
+    if (!DEEP) mask = mask & 255 | (mask >> 8 & 3) << 2;
     const was = phones.masks[seat]; phones.masks[seat] = mask;
     ACTIONS.forEach((a, i) => {
       const on = mask >> i & 1; if (on === (was >> i & 1)) return;
-      if (on && ui.top) { if (MENU_KEYS[a]) menuKey(MENU_KEYS[a]); }
+      if (on && ui.top) { if (MENU_KEYS[a] && mayPress(seat)) menuKey(MENU_KEYS[a], seat); }
       else if (on) { if (plays(seat)) pads[seat].press(a); }
       else if (plays(seat)) pads[seat].release(a);
     });
@@ -26,7 +30,7 @@
     if (m.t === 'hello') { phones.links = m.links; phones.at = 0; phones.online = true; }
     else if (m.t === 'seats') { phones.seats = m.seats; phones.sent = ['', '']; }
     else if (m.t === 'pad') setMask(m.seat, m.mask);
-    else if (m.t === 'menu') { if (!ui.top) pauseGame(); else menuKey('Escape'); }
+    else if (m.t === 'menu') { if (!ui.top) pauseGame(); else menuKey('Escape', m.seat); }
     else if (m.t === 'joined') { say(`PHONE CONNECTED: PLAYER ${m.seat + 1}`); play('ok'); }
     else if (m.t === 'left') { setMask(m.seat, 0); say(`PHONE LOST: PLAYER ${m.seat + 1}`); if (plays(m.seat) && game.phase !== 'matchEnd') pauseGame(); }
   }
@@ -39,8 +43,8 @@
 
   /* ---------- What phones are told: fighter, energy, menu or fight, and when to buzz ---------- */
   setInterval(() => phones.seats.forEach((on, i) => {
-    if (!on) return; const f = game.fighters[i], fight = plays(i) && !ui.top;
-    const msg = { name: plays(i) ? f.cfg.name : '', color: plays(i) ? lookOf(f).main : '', full: fight && f.energy >= CONFIG.energy.max, menu: !!ui.top, idle: !ui.top && !plays(i) }, key = JSON.stringify(msg);
+    if (!on) return; const own = together() && pick.both, f = own ? pick.show[i] : game.fighters[i], known = own || plays(i), fight = plays(i) && !ui.top;
+    const msg = { deep: DEEP, choose: own, ready: own && pick.ready[i], name: known ? f.cfg.name : '', color: known ? lookOf(f).main : '', full: fight && f.energy >= CONFIG.energy.max, menu: !!ui.top, idle: !ui.top && !plays(i) }, key = JSON.stringify(msg);
     if (key !== phones.sent[i]) { phones.sent[i] = key; tell(i, msg); }
   }), 100);
   const quiet = emit;

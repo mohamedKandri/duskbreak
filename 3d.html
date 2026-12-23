@@ -225,6 +225,11 @@ const offLine = f => f.state === 'attack' ? f.aim - axis.th : 0;
 function startStep(f, dir) {                             // dir: 1 toward the viewer, -1 away
   f.stepDir = dir; setState(f, 'step'); emit('step', f);
 }
+/* A stick can also move in depth: pushed up it circles away from the viewer, down toward the viewer, again and again while held. */
+function stickStep(f, pad) {
+  for (const [a, dir] of [['in', -1], ['out', 1]]) if (pad.take(a) || pad.held[a]) { startStep(f, dir); return true; }
+  return false;
+}
 /* Dash button: with left or right a dash, alone a sidestep away from the viewer, while blocking one toward the viewer. */
 function dashOrStep(f, pad) { if (pad.dir) startDash(f, pad); else startStep(f, pad.held.down ? 1 : -1); }
 
@@ -300,6 +305,7 @@ function updateFighter(f, o, pad) {
       faceOpponent(f, o);
       if (tryAttack(f, pad)) break;
       if (pad.take('dash')) { dashOrStep(f, pad); break; }
+      if (stickStep(f, pad)) break;
       if (pad.take('up')) { jump(f, pad.dir * c.airSpeed); break; }
       if (pad.held.down) { f.stun = 0; setState(f, 'block'); f.vx *= P.groundFriction; break; }
       const s = pad.dir ? 'run' : 'idle';
@@ -313,6 +319,7 @@ function updateFighter(f, o, pad) {
       faceOpponent(f, o);
       if (tryAttack(f, pad)) break;
       if (pad.take('dash')) { dashOrStep(f, pad); break; }
+      if (stickStep(f, pad)) break;
       if (pad.take('up')) { jump(f, pad.dir * c.airSpeed); break; }
       if (!pad.held.down) setState(f, 'idle');
       break;
@@ -1469,8 +1476,12 @@ const TITLE = 'DUSKBREAK';
 const ui = { stack: [], t: 0, hits: [], peek: false, get top() { return this.stack[this.stack.length - 1]; } };
 function openMenu(id, index = 0) { ui.stack.push({ id, index }); ui.t = 0; }
 function closeMenus() { ui.stack = []; ui.t = 0; }
-function goBack() {
+function goBack(seat) {
   const m = ui.top;
+  if (m.id === 'select' && pick.both) {                  // first take back "ready", then leave
+    const undo = [0, 1].filter(i => pick.ready[i] && (seat === undefined || seat === i));
+    if (undo.length) { for (const i of undo) { pick.ready[i] = false; pick.show[i] = showcase(i); } pick.side = 0; return play('back'); }
+  } else
   if (m.id === 'select' && pick.side === 1) { pick.side = 0; pick.show[0] = showcase(0); return play('back'); }
   if (m.id === 'pause') return resume();
   if (m.id === 'main' || m.id === 'result') return;
@@ -1484,7 +1495,8 @@ function openTitle() {
 function startMatch() { closeMenus(); setPaused(false); game.demo = false; pads.forEach(p => p.clear()); newMatch(); setVolumes(); }
 function pauseGame() { if (ui.top || game.demo) return; setPaused(true); openMenu('pause'); setVolumes(); play('back'); }
 function resume() { closeMenus(); ui.peek = false; setPaused(false); setVolumes(); play('ok'); }
-function beginSelect(mode) { game.nextMode = mode; pick.side = 0; pick.show = [showcase(0), showcase(1)]; openMenu('select'); }
+function changeFighters() { const m = game.mode; openTitle(); beginSelect(m); }
+function beginSelect(mode) { game.nextMode = mode; pick.side = 0; pick.both = mode === '2p'; pick.ready = [false, false]; pick.show = [showcase(0), showcase(1)]; openMenu('select'); }
 
 const LEVELS = ['easy', 'normal', 'hard'];
 const toggle = (key, name) => ({ label: name, value: () => settings[key] ? 'ON' : 'OFF', act() { settings[key] = !settings[key]; saveSettings(); }, side() { this.act(); } });
@@ -1499,25 +1511,30 @@ const MENUS = {
   options: { title: 'OPTIONS', items: () => [ toggle('sound', 'SOUND EFFECTS'), toggle('music', 'MUSIC'), toggle('shake', 'SHAKE AND FLASHES'), { label: 'BACK', act: goBack } ] },
   pause: { title: 'PAUSED', items: () => [
     { label: 'RESUME', act: resume }, { label: 'RESTART MATCH', act: startMatch }, { label: 'CONTROLS', act: () => openMenu('controls') },
-    { label: 'OPTIONS', act: () => openMenu('options') }, { label: 'QUIT TO TITLE', act: openTitle } ] },
+    { label: 'OPTIONS', act: () => openMenu('options') }, { label: 'CHANGE FIGHTERS', act: changeFighters }, { label: 'QUIT TO TITLE', act: openTitle } ] },
   result: { items: () => [
-    { label: 'REMATCH', act: startMatch }, { label: 'CHANGE FIGHTERS', act() { const m = game.mode; openTitle(); beginSelect(m); } }, { label: 'TITLE SCREEN', act: openTitle } ] },
+    { label: 'REMATCH', act: startMatch }, { label: 'CHANGE FIGHTERS', act: changeFighters }, { label: 'TITLE SCREEN', act: openTitle } ] },
   controls: { items: () => [{ label: 'BACK', act: goBack }] },
   select: { items: () => [] },
 };
 /* ---------- Fighter select ---------- */
 const ROSTER = ['nagi', 'brann'];
-const pick = { side: 0, chosen: ['nagi', 'brann'], show: [] };
+/* Two players choose at the same time, each their own side (both). Otherwise player 1 chooses both, one after the other (side). */
+const pick = { side: 0, both: false, ready: [false, false], chosen: ['nagi', 'brann'], show: [] };
+const choosing = i => pick.side < 2 && (pick.both ? !pick.ready[i] : pick.side === i), chosen = i => pick.both ? pick.ready[i] : pick.side > i;
 function showcase(side) {
   const f = makeFighter(pick.chosen[side], 0, side ? -1 : 1); f.alt = side === 1 && pick.chosen[0] === pick.chosen[1];
   animate(f); f.anim.blink = side ? 55 : 90; return f;
 }
-function changePick(d) {
-  const i = (ROSTER.indexOf(pick.chosen[pick.side]) + d + ROSTER.length) % ROSTER.length;
-  pick.chosen[pick.side] = ROSTER[i]; pick.show = [pick.side ? pick.show[0] : showcase(0), showcase(1)]; play('move');
+function setPick(side, id) { pick.chosen[side] = id; pick.show[side] = showcase(side); pick.show[1].alt = pick.chosen[0] === pick.chosen[1]; }
+function changePick(d, side = pick.side) {
+  if (!choosing(side)) return;
+  setPick(side, ROSTER[(ROSTER.indexOf(pick.chosen[side]) + d + ROSTER.length) % ROSTER.length]); play('move');
 }
-function confirmPick() {
-  play('ok'); setState(pick.show[pick.side], 'win');
+function confirmPick(side = pick.side) {
+  if (!choosing(side)) return;
+  play('ok'); setState(pick.show[side], 'win');
+  if (pick.both) { pick.ready[side] = true; if (pick.ready[0] && pick.ready[1]) { pick.side = 2; pick.wait = 40; } return; }
   if (pick.side === 0) { pick.side = 1; return; }
   if (pick.side === 1) { pick.side = 2; pick.wait = 40; }
 }
@@ -1531,14 +1548,19 @@ function stepUi() {
 /* ---------- Input for menus ---------- */
 const NAV = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', KeyF: 'ok', KeyK: 'ok', Escape: 'back', Backspace: 'back' };
-function menuKey(code) {
+/* Who a key belongs to while two players choose. With one phone connected, the whole keyboard is the other player. */
+function seatOfKey(code) {
+  const on = window.PHONES ? PHONES.seats : [false, false];
+  return on[0] !== on[1] ? (on[0] ? 1 : 0) : /^Arrow|^KeyK$|Enter$/.test(code) ? 1 : 0;
+}
+function menuKey(code, seat) {                          // seat: which phone pressed, if it was a phone
   const m = ui.top, a = NAV[code];
   if (m.id === 'pause' && code === SYSTEM_KEYS.pause) return resume();
   if (m.id === 'pause' && code === SYSTEM_KEYS.step) { ui.peek = true; return tick(); }
   if (ui.peek) { ui.peek = false; return; }
   if (!a) return;
-  if (a === 'back') return goBack();
-  if (m.id === 'select') { if (pick.side < 2) { if (a === 'left' || a === 'right') changePick(a === 'left' ? -1 : 1); if (a === 'ok') confirmPick(); } return; }
+  if (a === 'back') return goBack(seat);
+  if (m.id === 'select') { const side = pick.both ? seat ?? seatOfKey(code) : pick.side; if (a === 'left' || a === 'right') changePick(a === 'left' ? -1 : 1, side); if (a === 'ok') confirmPick(side); return; }
   const items = MENUS[m.id].items();
   if (a === 'up' || a === 'down') { m.index = (m.index + (a === 'up' ? items.length - 1 : 1)) % items.length; if (items.length > 1) play('move'); }
   else if (a === 'ok') { play('ok'); items[m.index].act(); }
@@ -1554,7 +1576,7 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerdown', e => {
   wakeAudio(); readKeyNames(); const h = pointer(e); if (!h) return;
-  if (h.pick) { if (pick.side > 1) return; pick.chosen[pick.side] = h.pick; pick.show = [pick.side ? pick.show[0] : showcase(0), showcase(1)]; return confirmPick(); }
+  if (h.pick) { const side = [0, 1].find(choosing); if (side === undefined) return; setPick(side, h.pick); return confirmPick(side); }
   play('ok'); MENUS[ui.top.id].items()[h.i].act();
 });
 
@@ -1627,7 +1649,7 @@ function drawControls(m, items) {
 function drawSelect() {
   ctx.fillStyle = '#1a0c30'; ctx.fillRect(0, 0, 1280, 720);
   pick.show.forEach((f, i) => {
-    const L = lookOf(f), live = pick.side === i, done = pick.side > i;
+    const L = lookOf(f), live = choosing(i), done = chosen(i);
     // no masks here: the right half simply covers the left one, and its stripes start at the dividing line
     const edge = y => 696 - y / 6, half = () => { ctx.beginPath(); ctx.moveTo(696, 0); ctx.lineTo(1280, 0); ctx.lineTo(1280, 720); ctx.lineTo(576, 720); ctx.fill(); };
     ctx.fillStyle = L.dark; if (i) half(); else ctx.fillRect(0, 0, 700, 720);
@@ -1643,17 +1665,23 @@ function drawSelect() {
     ctx.restore();
     if (!live && !done) { ctx.fillStyle = 'rgba(20,9,38,.55)'; half(); }
     const x = i ? 1236 : 44, al = i ? 'right' : 'left', who = i === 0 ? 'PLAYER 1' : game.nextMode === '2p' ? 'PLAYER 2' : game.nextMode === 'training' ? 'DUMMY' : 'CPU';
-    text(who, x, 48, 40, '#fff', al, 10); text(f.cfg.name, x, 612, 76, '#fff', al, 16);
+    text(who, x, 48, 40, '#fff', al, 10);
+    if (pick.both) {
+      const phones = window.PHONES ? PHONES.seats : [false, false], alone = phones[0] !== phones[1];
+      const how = phones[i] ? 'STICK: CHANGE     OK: READY' : i || alone ? `${label('ArrowLeft')} ${label('ArrowRight')}: CHANGE     ${label(alone ? 'Enter' : 'KeyK')}: READY` : `${label('KeyA')} ${label('KeyD')}: CHANGE     ${label('KeyF')}: READY`;
+      if (done) text('READY!', x, 96, 46, '#ffcb3f', al, 10); else text(how, x, 88, 21, '#fff', al, 6);
+    } text(f.cfg.name, x, 612, 76, '#fff', al, 16);
     const A = f.cfg.attacks, stats = [['SPEED', (f.cfg.runSpeed - 3) / 5], ['POWER', A.heavy.damage / 180], ['HEALTH', f.cfg.health / 1500]];
     stats.forEach(([n, v], s) => { const y = 664 + s * 19, bx = i ? 1236 - 90 - 190 : 134; text(n, i ? 1236 : 44, y, 18, '#fff', al, 4); ctx.fillStyle = INK; ctx.fillRect(bx, y - 7, 190, 12); ctx.fillStyle = L.main; const q = 186 * clamp(v, 0.05, 1); ctx.fillRect(i ? bx + 188 - q : bx + 2, y - 5, q, 8); });
   });
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(690, 0); ctx.lineTo(702, 0); ctx.lineTo(582, 720); ctx.lineTo(570, 720); ctx.fill();
   if (pick.side < 2) {
-    const msg = pick.side === 0 ? 'CHOOSE YOUR FIGHTER' : game.nextMode === '2p' ? 'PLAYER 2, CHOOSE' : 'CHOOSE YOUR OPPONENT';
-    slab(430, 78, 420, 52, '#ffcb3f', 6); text(msg, 648, 105, 34, INK, 'center');
+    const msg = pick.both ? pick.ready[0] ? 'WAITING FOR PLAYER 2' : pick.ready[1] ? 'WAITING FOR PLAYER 1' : 'CHOOSE YOUR FIGHTERS' : pick.side === 0 ? 'CHOOSE YOUR FIGHTER' : 'CHOOSE YOUR OPPONENT';
+    slab(430, 118, 420, 52, '#ffcb3f', 6); text(msg, 648, 145, 34, INK, 'center');
     ROSTER.forEach((id, i) => {
-      const x = 545 + i * 110 - 4, y = 596, on = pick.chosen[pick.side] === id, L = LOOKS[id][0];
+      const x = 545 + i * 110 - 4, y = 596, on = !pick.both && pick.chosen[pick.side] === id, L = LOOKS[id][0];
       slab(x, y, 84, 84, on ? '#ffcb3f' : INK, 6, 0); slab(x + 7, y + 7, 70, 70, L.dark, 0, 0); drawFace(id, false, x + 42, y + 42, 70); ui.hits.push({ x, y, w: 84, h: 84, pick: id });
+      if (pick.both) pick.chosen.forEach((c, p) => { if (c === id) { slab(x + p * 44 - 2, y - 14, 40, 26, p ? '#ff6a2b' : '#1fd6b8', 5, 0); text('P' + (p + 1), x + p * 44 + 18, y, 21, INK, 'center'); } });
     });
     text('◀', 516, 640, 34, '#fff', 'center', 8); text('▶', 764, 640, 34, '#fff', 'center', 8);
   }
