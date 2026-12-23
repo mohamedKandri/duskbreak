@@ -2446,42 +2446,11 @@ function buildCity() {
   return mesh(g);
 }
 
-/* ---------- Stand-in fighters: plain mannequins until the real 3D characters exist ---------- */
-const DUMMY = {
-  nagi:  { wide: 13, hip: 8,  chest: 15, waist: 11, neck: 5,  head: 15, arm: [7, 5.5, 5],   hand: 6.5, leg: [11, 8, 6],  foot: [6, 5, 17] },
-  brann: { wide: 32, hip: 14, chest: 26, waist: 21, neck: 11, head: 17, arm: [14, 11, 11], hand: 20,  leg: [18, 13, 11], foot: [10, 8, 24] },
-};
+/* ---------- Which way each fighter faces, and where they stand ---------- */
 const turn3 = new WeakMap();               // how far each fighter has turned round: 0 right, PI left
 const wantedTurn = f => (f.facing > 0 ? 0 : Math.PI) - axis.th - offLine(f);
 /* Where a fighter is on the roof, between two logic steps. */
 function spot(f, alpha) { const a = ground(f.px, 0, axis.prev), b = ground(f.x); return [lerp(a[0], b[0], alpha), lerp(a[1], b[1], alpha)]; }
-function addFighter(g, f, alpha) {
-  const D = DUMMY[f.id], L = lookOf(f), an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), Y = -lerp(f.py, f.y, alpha), [X, Z] = spot(f, alpha);
-  const step = f.state === 'step' ? Math.sin(clamp(f.t / f.cfg.step.move, 0, 1) * Math.PI) : 0, lean = step * 0.3 * f.stepDir * f.facing;
-  const th = (turn3.get(f) ?? wantedTurn(f)) + sweep(f), c = Math.cos(th), n = Math.sin(th), rattle = f.state === 'hit' && game.hitstop > 0 ? (game.hitstop % 2 ? 4 : -4) : 0;
-  const at = (p, z = 0) => { z -= p[1] * lean; return [X + rattle + p[0] * c + z * n, Y - p[1], Z - p[0] * n + z * c]; };
-  const white = f.flash > 0, m = white ? MAT.flat : MAT.plain, tint = q => white ? [1, 1, 1] : q, skin = tint(rgb('#efe9fb')), main = tint(rgb(L.main)), dark = tint(rgb(L.dark));
-  const cap = (a, ra, b, rb, col) => g.capsule(a, ra, b, rb, col, m), ball = (a, r, col) => cap(a, r, a, r, col);
-  // torso
-  const mid = onTorso(s, 0, RIG[f.id].torso * 0.42), chest = onTorso(s, 0, RIG[f.id].torso * 0.8);
-  cap(at(s.hip, -D.hip * 0.6), D.waist * 1.12, at(s.hip, D.hip * 0.6), D.waist * 1.12, dark); cap(at(s.hip), D.waist, at(mid), D.waist * 0.95, skin); cap(at(chest, -D.wide * 0.5), D.chest * 0.8, at(chest, D.wide * 0.5), D.chest * 0.8, skin); cap(at(mid), D.waist * 0.95, at(chest), D.chest * 0.9, skin);
-  // head, with a visor so you can see where it looks
-  cap(at(s.neck), D.neck, at(s.head), D.neck, dark); const h0 = onHead(s, 0, -3), h1 = onHead(s, 1, 4); cap(at(h0), D.head, at(h1), D.head * 0.82, skin);
-  cap(at(onHead(s, D.head * 0.68, -1), -D.head * 0.42), D.head * 0.34, at(onHead(s, D.head * 0.68, -1), D.head * 0.42), D.head * 0.34, main);
-  // arms: 1 is the weapon side
-  for (const [sh, el, ha, z] of [[s.sh1, s.el1, s.ha1, 1], [s.sh2, s.el2, s.ha2, -1]]) {
-    const w = D.wide + D.arm[0] * 0.8; ball(at(sh, z * D.wide), D.arm[0] * 1.35, main); cap(at(sh, z * w), D.arm[0], at(el, z * w), D.arm[1], skin); ball(at(el, z * w), D.arm[1] * 1.32, dark); cap(at(el, z * w), D.arm[1], at(ha, z * w * 0.7), D.arm[2], skin); ball(at(ha, z * w * 0.7), D.hand, main);
-  }
-  // legs
-  for (const [hj, kn, an_, fa, z] of [[s.hj1, s.kn1, s.an1, s.fa1, -1], [s.hj2, s.kn2, s.an2, s.fa2, 1]]) {
-    const w = D.hip * (1.1 + step * 0.9); cap(at(hj, z * w), D.leg[0], at(kn, z * w), D.leg[1], skin); ball(at(kn, z * w), D.leg[1] * 1.28, dark); cap(at(kn, z * w), D.leg[1], at(an_, z * w), D.leg[2], skin);
-    const toe = [an_[0] + Math.cos(fa) * D.foot[2], an_[1] + Math.sin(fa) * D.foot[2]]; cap(at(an_, z * w), D.foot[0], at(toe, z * w), D.foot[1], main);
-  }
-  if (f.id === 'nagi') {
-    const z = (D.wide + D.arm[0] * 0.8) * 0.7, d = [Math.cos(s.wa), -Math.sin(s.wa)], h = (u, v = 0) => at([s.ha1[0] + d[0] * u - d[1] * v, s.ha1[1] + d[1] * u + d[0] * v], z);
-    cap(h(-14), 3, h(10), 3, dark); cap(h(11, -8), 3, h(11, 8), 3, main); cap(h(14), 4.6, h(RIG.nagi.blade), 1.2, tint(rgb('#ffffff')));
-  }
-}
 const trailData = new Float32Array(7 * 6 * 400); let trailN = 0;
 function addTrail(f) {
   const t = f.anim.trail, L = lookOf(f), blade = f.id === 'nagi', z = 12 * f.facing, main = rgb(L.main), hot = blade ? [1, 1, 1] : rgb(L.tip);
@@ -2503,7 +2472,7 @@ function addTrail(f) {
    second outfit is only a second palette.
    ===================================================================== */
 const PAL = { hair: 0, tip: 1, skin: 2, top: 3, trim: 4, legs: 5, plate: 6, accent: 7, gold: 8, blade: 9, dark: 10, fold: 11, white: 12, band: 13, line: 14, deep: 15 };
-const SKIN_FLOATS = 16, LOOK = { plain: 0, face: 6, hair: 7, metal: 8 };
+const SKIN_FLOATS = 16, LOOK = { plain: 0, face: 6, hair: 7, metal: 8, chest: 9, flesh: 10 };
 class Skin {
   constructor() { this.v = []; this.i = []; this.n = 0; }
   /* Rings of points become a closed tube. o.pal(i, j): colour, or [from, to, mixStart, mixEnd]. o.bone(p, i): [bone, bone, share of the second]. */
@@ -2516,6 +2485,7 @@ class Skin {
     if (!o.openEnd) { P.push(mid(rings[R - 1])); const k = P.length - 1, q = (R - 1) * S; for (let j = 0; j < S; j++) F.push([k, q + j, q + (j + 1) % S, paint(R - 2, j), R - 2, 1, 1, 1]); }
     const mass = mid(P.slice(0, S).concat(P.slice((R - 1) * S, R * S)).slice(0, S)); let vol = 0;
     for (const [a, b, c] of F) vol += V.dot(V.sub(P[a], mass), V.cross(V.sub(P[b], mass), V.sub(P[c], mass)));
+    if (o.outer) { const [a, b, c] = F[(2 * S + o.outer[0]) * 2]; vol = V.dot(V.cross(V.sub(P[b], P[a]), V.sub(P[c], P[a])), o.outer[1]); }      // open sheets say which side is out
     const N = P.map(() => [0, 0, 0]), fn = [];
     for (const f of F) {
       if (vol < 0) { [f[1], f[2]] = [f[2], f[1]]; [f[6], f[7]] = [f[7], f[6]]; }
@@ -2529,7 +2499,7 @@ class Skin {
         const id = f[k], t = two ? (f[5 + k] ? c[3] : c[2]) : 0, key = id + '/' + (two ? c[0] + ',' + c[1] + ',' + t : c); let at = o.flat ? undefined : seen.get(key);
         if (at === undefined) {
           const p = P[id], n = o.flat ? fn[q] : N[id], b = typeof o.bone === 'function' ? o.bone(p, f[4]) : [o.bone, o.bone, 0];
-          at = this.n++; this.v.push(...p, ...n, ...(o.round ? V.norm(V.sub(p, o.round)) : N[id]), two ? c[0] : c, two ? c[1] : c, t, ...b, mat); seen.set(key, at);
+          at = this.n++; this.v.push(...p, ...n, ...(o.round ? V.norm(V.sub(p, o.round)) : o.noLine ? [0, 0, 0] : N[id]), two ? c[0] : c, two ? c[1] : c, t, ...b, mat); seen.set(key, at);
         }
         this.i.push(at);
       }
@@ -2562,6 +2532,7 @@ void main(){
   if (uMode == 2) { o = vec4(.10, .03, .19, .5); return; }
   if (uFlash == 1) { o = vec4(1.); return; }
   vec3 n = normalize(vN), v = normalize(uEye - vP), c = vC, dark = c * vec3(.70, .60, .84); float d = dot(n, uL), lit = step(.05, d);
+  if (vM > 8) dark = c * vec3(.86, .66, .70);           // skin keeps a warm shadow
   if (vM == 6) { dark = c * vec3(.94, .77, .80); lit = step(-.30, dot(normalize(vO), uL)); }      // a face is shaded as one round form
   c = mix(dark, c, lit);
   if (vM == 8) { c = mix(c, min(c * 1.2 + .12, 1.), step(.86, d)); c = mix(c, c * .82, step(d, .42) * lit); }
@@ -2569,8 +2540,9 @@ void main(){
   float rim = step(.70, 1. - max(dot(n, v), 0.)) * step(.2, dot(n, normalize(vec3(uS.x, .35, uS.z)))); c = mix(c, vec3(1., .72, .48), rim * .65);
   if (vM == 6 && vQ.z > .12) {                          // eyes, mouth and war paint, from the front
     vec2 q = vec2(.5 - vQ.y / 20., (uFace.x - vQ.x) / 20.);
-    if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 t = texture(uTex, (q + uFace.yz) / vec2(3., 2.)); c = c * (1. - t.a) + t.rgb * mix(vec3(.80, .72, .90), vec3(1.), lit); }
+    if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 t = texture(uTex, (q + uFace.yz) / vec2(3.)); c = c * (1. - t.a) + t.rgb * mix(vec3(.80, .72, .90), vec3(1.), lit); }
   }
+  if (vM == 9 && vQ.z > .05) { vec2 q = vec2(.5 - vQ.y / 64., (168. - vQ.x) / 64.); if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { vec4 t = texture(uTex, (q + vec2(0., 2.)) / 3.); c = c * (1. - t.a) + t.rgb * mix(vec3(.86, .66, .70), vec3(1.), lit); } }      // muscles and scar
   o = vec4(c, 1.);
 }`;
 
@@ -2594,27 +2566,29 @@ const HANG = {
   pony:   { on: 'head', at: [-13.5, 30, 0], n: 6, len: 9.5, drop: 0.42, wind: 0.30, first: 17 },
   scarfR: { on: 'chest', at: [-9.5, 33, 6.8], n: 5, len: 11.5, drop: 0.30, wind: 0.42, first: 23 },
   scarfL: { on: 'chest', at: [-9.5, 33, -6.8], n: 5, len: 11, drop: 0.34, wind: 0.36, first: 28 },
-  front:  { on: 'hip', at: [11.6, 7, 0], n: 3, len: 11.5, drop: 0.75, wind: 0.10, first: 33 },
+  front:  { on: 'hip', at: [11.6, 7, 0], n: 3, len: 11.5, drop: 0.75, wind: 0.10, first: 33, push: [1, 0, 0] },
   back:   { on: 'hip', at: [-12.2, -2, 0], n: 3, len: 9, drop: 0.7, wind: 0.16, first: 36 },
 };
-const NBONES = 39;
-const REST = (() => {       // the pose the skin is modelled in: standing, arms a little away from the body
-  const b = [], a = 0.42, put = (k, o, y) => { b[NB[k]] = boneAt(o, y, RT); };
-  put('hip', [0, 92, 0], UP); put('chest', [0, 103, 0], UP); put('head', [0, 138, 0], UP);
+const NAGI_DIMS = { hip: 92, thigh: 43, shin: 42, waist: 11, head: [0, 35, 0], arm: 26, fore: 27, shoulder: [0, 29, 13], legZ: 7.5, footZ: 7.5, handZ: 13, knee: [17, 6] };
+/* The pose a skin is modelled in: standing, arms a little away from the body. */
+function restPose(D, hang, count, a) {
+  const b = [], put = (k, o, y) => { b[NB[k]] = boneAt(o, y, RT); }, H = D.hip, C = H + D.waist, kn = H - D.thigh, an = kn - D.shin;
+  put('hip', [0, H, 0], UP); put('chest', [0, C, 0], UP); put('head', [D.head[0], C + D.head[1], 0], UP);
   for (const [q, s] of [['R', 1], ['L', -1]]) {
-    const dir = [0, Math.cos(a), -s * Math.sin(a)], sh = [0, 132, s * 13], el = V.sub(sh, V.mul(dir, 26)), ha = V.sub(el, V.mul(dir, 27));
+    const dir = [0, Math.cos(a), -s * Math.sin(a)], sh = [0, C + D.shoulder[1], s * D.shoulder[2]], el = V.sub(sh, V.mul(dir, D.arm)), ha = V.sub(el, V.mul(dir, D.fore));
     put('arm' + q, sh, dir); put('fore' + q, el, dir); put('hand' + q, ha, dir);
-    put('thigh' + q, [0, 92, s * 7.5], UP); put('shin' + q, [0, 49, s * 7.5], UP); put('foot' + q, [0, 7, s * 7.5], UP);
+    put('thigh' + q, [0, H, s * D.legZ], UP); put('shin' + q, [0, kn, s * D.legZ], UP); put('foot' + q, [0, an, s * D.legZ], UP);
   }
-  b[NB.sword] = [FX, UP, RT, [0, 0, 0]]; b[NB.scab] = [FX, UP, RT, [0, 0, 0]];
-  for (const h of Object.values(HANG)) { const o = inBone(b[NB[h.on]], h.at); for (let i = 0; i < h.n; i++) b[h.first + i] = [FX, UP, RT, V.sub(o, [0, i * h.len, 0])]; }
+  for (const h of Object.values(hang)) { const o = inBone(b[NB[h.on]], h.at), d = V.norm(h.dir || [0, -1, 0]); for (let i = 0; i < h.n; i++) b[h.first + i] = boneAt(V.add(o, V.mul(d, i * h.len)), V.mul(d, -1), RT); }
+  for (let i = 0; i < count; i++) b[i] = b[i] || [FX, UP, RT, [0, 0, 0]];
   return b;
-})();
+}
+const REST = restPose(NAGI_DIMS, HANG, 39, 0.42);
 
 /* Her torso as a surface: height -> half width, front, back. */
 const TORSO = [[83, 17, 12.6, 12.4], [87, 16, 11.6, 11.6], [91, 14.4, 10.2, 10.6], [98, 12, 8.8, 8.8], [104, 11, 8, 7.8], [110, 11.5, 8.6, 8], [116, 12.9, 11.3, 8.6], [121, 13.6, 11.8, 9], [127, 14.2, 9.9, 9], [132, 13.6, 7.8, 8.3], [136, 9.6, 6, 7.2], [140, 5.4, 5, 5.6]];
-function torsoSize(y) { let i = 0; while (i < TORSO.length - 2 && TORSO[i + 1][0] < y) i++; const A = TORSO[i], B = TORSO[i + 1], k = clamp((y - A[0]) / (B[0] - A[0]), 0, 1); return [1, 2, 3].map(q => lerp(A[q], B[q], k)); }
-function onSkin(a, y, off = 0) { const [w, f, b] = torsoSize(y), c = Math.cos(a), n = Math.sin(a), q = 0.86; return [Math.sign(c) * Math.abs(c) ** q * ((c > 0 ? f : b) + off), y, Math.sign(n) * Math.abs(n) ** q * (w + off)]; }
+function torsoSize(y, TORSO) { let i = 0; while (i < TORSO.length - 2 && TORSO[i + 1][0] < y) i++; const A = TORSO[i], B = TORSO[i + 1], k = clamp((y - A[0]) / (B[0] - A[0]), 0, 1); return [1, 2, 3].map(q => lerp(A[q], B[q], k)); }
+function onSkin(a, y, off = 0, table = TORSO) { const [w, f, b] = torsoSize(y, table), c = Math.cos(a), n = Math.sin(a), q = 0.86; return [Math.sign(c) * Math.abs(c) ** q * ((c > 0 ? f : b) + off), y, Math.sign(n) * Math.abs(n) ** q * (w + off)]; }
 const torsoRing = (y, off = 0, seg = 24) => Array.from({ length: seg }, (_, j) => onSkin(j / seg * 6.28319, y, off));
 
 function buildNagi() {
@@ -2647,14 +2621,14 @@ function buildNagi() {
     const cap = p => [B.chest, arm, clamp((Math.abs(p[2]) - 9) / 9, 0, 0.62)], slope = V.norm([0, -0.42, s]), side = V.norm(V.cross(FX, slope));
     g.loft([[5, 6, 5.4], [10, 7, 6.2], [15, 7.3, 6.6], [19.4, 7.2, 6.7], [18.8, 6.3, 5.8], [13, 5.4, 5]].map(([d, rx, ry]) => ring(V.add([-0.2, 135.4, 0], V.mul(slope, d)), FX, side, rx, ry, 14)), { pal: i => i > 2 ? P.fold : P.top, bone: cap });
     // arm, band, wide sleeve
-    g.loft([R(-1, 2, 2), R(1, 3.9, 3.7), R(4, 4.7, 4.4), R(10, 4.5, 4.3), R(19, 3.9, 3.8), R(26, 3.7, 3.6), R(34, 3.7, 3.5), R(46, 2.9, 2.6), R(54, 2.5, 2.2)], { pal: P.skin, bone: bend });
+    g.loft([R(-1, 2, 2), R(1, 3.9, 3.7), R(4, 4.7, 4.4), R(10, 4.5, 4.3), R(19, 3.9, 3.8), R(26, 3.7, 3.6), R(34, 3.7, 3.5), R(46, 2.9, 2.6), R(54, 2.5, 2.2)], { pal: P.skin, bone: bend, mat: LOOK.flesh });
     g.loft([R(15.4, 4, 4), R(15.6, 5, 4.9), R(18.4, 5, 4.9), R(18.6, 4, 4)], { pal: P.band, bone: arm });
     const drape = k => a => 1 + k * Math.max(0, -Math.cos(a)) ** 2;            // hangs lower at the back
     g.loft([R(17.6, 4.2, 4.2), R(18, 5.3, 5.2), R(25, 6, 5.6), R(33, 6.8, 5.9, 14, drape(0.10)), R(42, 7.6, 6.2, 14, drape(0.2)), R(47.4, 8.2, 6.5, 14, drape(0.26)), R(50.6, 8.5, 6.7, 14, drape(0.28)), R(50.2, 7.5, 5.8, 14, drape(0.28)), R(42, 5, 4.6)], { pal: i => i === 5 || i === 6 ? P.trim : i > 6 ? P.fold : P.top, bone: bend });
     // hand, closed: palm, four fingers, thumb
     const H = REST[hand], h = p => inBone(H, [p[0], p[1], p[2] * s]);
-    const finger = (pts, r) => g.loft(pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = V.norm(V.sub(h(b), h(a))), u = V.norm(V.cross(d, Math.abs(d[2]) > 0.8 ? FX : RT)), z = r * (i === 0 || i === pts.length - 1 ? 0.7 : 1); return ring(h(p), u, V.cross(d, u), z, z, 7); }), { pal: P.skin, bone: hand });
-    g.loft([[1.5, 2.2, 1.9], [-1.5, 3, 2.1], [-5, 3.7, 2.1], [-7.4, 3.4, 1.7]].map(([y, rx, rz]) => ring(h([0.2, y, 0.6]), FX, H[2], rx, rz, 10)), { pal: P.skin, bone: hand });
+    const finger = (pts, r) => g.loft(pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = V.norm(V.sub(h(b), h(a))), u = V.norm(V.cross(d, Math.abs(d[2]) > 0.8 ? FX : RT)), z = r * (i === 0 || i === pts.length - 1 ? 0.7 : 1); return ring(h(p), u, V.cross(d, u), z, z, 7); }), { pal: P.skin, bone: hand, mat: LOOK.flesh });
+    g.loft([[1.5, 2.2, 1.9], [-1.5, 3, 2.1], [-5, 3.7, 2.1], [-7.4, 3.4, 1.7]].map(([y, rx, rz]) => ring(h([0.2, y, 0.6]), FX, H[2], rx, rz, 10)), { pal: P.skin, bone: hand, mat: LOOK.flesh });
     for (let i = 0; i < 4; i++) { const x = 2.9 - i * 1.85, l = [0.9, 1, 0.95, 0.8][i]; finger([[x, -6.6, 1], [x, -9.2 * l - 0.4, 0.2], [x, -9 * l, -2.2], [x, -6.6, -2.8]], 1.05); }
     finger([[3, -2.2, 0], [4.4, -4.6, -1.4], [3.2, -6.6, -2.9]], 1.1);
 
@@ -2734,13 +2708,18 @@ function buildNagiHead(g) {
 
 /* Six faces, painted once per outfit. One unit = one unit of the head; y runs down from the forehead. */
 const MOODS = ['calm', 'blink', 'fierce', 'hurt', 'out', 'happy'];
-function paintFaces(L) {
-  const Q = 384, u = Q / 20, c = document.createElement('canvas'); c.width = Q * 3; c.height = Q * 2; const g = c.getContext('2d'), ink = '#22143c';
+function paintFaces(L, face, extra) {
+  const Q = 512, u = Q / 20, c = document.createElement('canvas'); c.width = c.height = Q * 3; const g = c.getContext('2d'), ink = '#22143c';
   const curve = (p, w, col = ink) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0][0], p[0][1]); if (p.length === 3) g.quadraticCurveTo(p[1][0], p[1][1], p[2][0], p[2][1]); else g.lineTo(p[1][0], p[1][1]); g.stroke(); };
-  const oval = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
-  MOODS.forEach((mood, m) => {
+  const oval = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); }, tools = { g, ink, curve, oval };
+  const cell = (i, scale, draw) => { g.save(); g.beginPath(); g.rect(i % 3 * Q, (i / 3 | 0) * Q, Q, Q); g.clip(); g.translate((i % 3 + 0.5) * Q, (i / 3 | 0) * Q); g.scale(scale, scale); draw(); g.restore(); };
+  MOODS.forEach((mood, m) => cell(m, u, () => face(tools, L, mood))); if (extra) cell(6, Q / 64, () => extra(tools, L));
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function nagiFace({ g, ink, curve, oval }, L, mood) {
     const angry = mood === 'fierce', hurt = mood === 'hurt';
-    g.save(); g.beginPath(); g.rect(m % 3 * Q, (m / 3 | 0) * Q, Q, Q); g.clip(); g.translate((m % 3 + 0.5) * Q, (m / 3 | 0) * Q); g.scale(u, u);
     for (const s of [1, -1]) {
       g.save(); g.scale(s, 1);                          // +x is the outer side of this eye
       if (mood === 'calm' || angry) {
@@ -2761,80 +2740,240 @@ function paintFaces(L) {
     if (angry) { g.fillStyle = '#6e1f3a'; g.beginPath(); g.moveTo(-2, 15.3); g.quadraticCurveTo(0, 14.6, 2, 15.3); g.quadraticCurveTo(2, 18.6, 0, 18.7); g.quadraticCurveTo(-2, 18.6, -2, 15.3); g.fill(); g.fillStyle = '#fff'; g.fillRect(-1.5, 15.1, 3, 0.7); oval(0, 18, 1.1, 0.6, '#e0707a'); }
     else if (hurt) { oval(0, 16.4, 2.2, 1.1, ink); oval(0, 16.4, 1.85, 0.75, '#fff'); curve([[-1.8, 16.4], [1.8, 16.4]], 0.2); }
     else if (mood === 'happy') curve([[-2, 15.8], [0, 17.5], [2, 15.8]], 0.42); else if (mood === 'out') oval(0, 16.4, 1.1, 0.7, '#6e1f3a'); else curve([[-1.5, 16.3], [0, 16.1], [1.5, 16.3]], 0.36);
-    g.restore();
-  });
-  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  return t;
 }
 const NAGI_LOOKS = [
   { eye: '#35b5b8', eyeDark: '#14606e', brow: '#2a2850', pal: { hair: '#45437a', tip: '#2aa8a4', skin: '#ffdcc2', top: '#f8f6ff', trim: '#36aeac', legs: '#4c4062', plate: '#b4c3d3', accent: '#cf4c70', gold: '#dcb458', blade: '#c9eef2', dark: '#37304c', fold: '#a9a4c8', white: '#ffffff', band: '#3c3452', line: '#8f8ab4', deep: '#241c38' } },
   { eye: '#7f9be8', eyeDark: '#3d4fa8', brow: '#8f86b8', pal: { hair: '#e2ddf3', tip: '#f0648f', skin: '#ffdcc2', top: '#4b4262', trim: '#8f4db0', legs: '#dcd3f0', plate: '#5b5482', accent: '#e8be44', gold: '#e8be44', blade: '#d9e6f8', dark: '#3a3354', fold: '#2f2844', white: '#ffffff', band: '#d9d0ee', line: '#b06ccf', deep: '#241c38' } },
 ];
 
-/* ---------- From a flat pose to her bones, in roof space ---------- */
-function nagiBones(f, alpha) {
-  const an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), b = [], side = RT, p3 = (p, z = 0) => [p[0], -p[1], z];
+
+/* ---------- BRANN ---------- */
+const BP = { hair: 0, tip: 1, skin: 2, vest: 3, fur: 4, cuff: 5, metal: 6, belt: 7, legs: 8, boots: 9, gem: 10, scar: 11, leather: 12, fold: 13, trim: 14, dark: 15 };
+const BRANN_DIMS = { hip: 100, thigh: 46, shin: 44, waist: 14, head: [2, 50, 0], arm: 38, fore: 37, shoulder: [0, 40, 27], legZ: 12, footZ: 15, handZ: 13, knee: [14, 8] };
+/* The coat hangs on four chains: at each hip and at each side of the split behind. `dir`: how it flares. */
+const BRANN_HANG = {
+  sideR: { on: 'hip', at: [1, 5, 20.5], n: 4, len: 14.5, drop: 0.55, wind: 0.10, first: 15, dir: [0, -1, 0.22], push: [0, 0, 1], stiff: 0.10 },
+  sideL: { on: 'hip', at: [1, 5, -20.5], n: 4, len: 14.5, drop: 0.55, wind: 0.10, first: 19, dir: [0, -1, -0.22], push: [0, 0, -1], stiff: 0.10 },
+  backR: { on: 'hip', at: [-13, 5, 9], n: 4, len: 14.5, drop: 0.5, wind: 0.22, first: 23, dir: [-0.2, -1, 0.1], push: [-1, 0, 0.2], stiff: 0.08, mate: 'sideR' },
+  backL: { on: 'hip', at: [-13, 5, -9], n: 4, len: 14.5, drop: 0.5, wind: 0.22, first: 27, dir: [-0.2, -1, -0.1], push: [-1, 0, -0.2], stiff: 0.08, mate: 'sideL' },
+  strap: { on: 'hip', at: [15.4, 5, 6], n: 3, len: 9.5, drop: 0.7, wind: 0.05, first: 31, dir: [0, -1, 0], push: [1, 0, 0] },
+};
+const MANE = 34;                                        // one more bone: the tips of his hair flicker
+const BRANN_REST = restPose(BRANN_DIMS, BRANN_HANG, 35, 0.3); BRANN_REST[MANE] = BRANN_REST[NB.head];
+const BULK = [[98, 18.5, 12.5, 12.5], [107, 18.6, 12.4, 12.4], [114, 19.2, 12.8, 12.8], [122, 20.6, 13.2, 13.4], [130, 22.8, 14.4, 14.6], [138, 25, 16, 15.8], [146, 26, 16.4, 16.4], [153, 25, 15, 16], [159, 20.5, 12, 14.5], [165, 13, 9.4, 12], [171, 8.4, 8.4, 9]];
+
+function buildBrann() {
+  const g = new Skin(), P = BP, B = NB, D = BRANN_DIMS, trunk = p => { const k = clamp((p[1] - 104) / 14, 0, 1); return [B.hip, B.chest, k * k * (3 - 2 * k)]; };
+  const bump = (d, w) => Math.exp(-d * d / (w * w)), at = (a, y, off = 0) => onSkin(a, y, off, BULK);
+  // bare torso: chest and stomach muscles, their lines are painted on
+  const rows = []; for (let y = 105; y <= 171; y += 3) rows.push(Array.from({ length: 40 }, (_, j) => { const a = j / 40 * 6.28319, p = at(a, y); if (p[0] > 0) p[0] += 2.6 * bump(Math.abs(p[2]) - 9.5, 7) * bump(y - 145, 7) + 0.8 * bump(Math.abs(p[2]) - 4.6, 3.4) * bump(y - 121, 12); return p; }));
+  g.loft(rows, { pal: P.skin, bone: trunk, mat: LOOK.chest });
+  g.loft([[156, 11, -2], [162, 9, -0.5], [168, 8, 1], [175, 7.8, 2]].map(([y, r, x]) => ring([x, y, 0], FX, RT, r, r, 14)), { pal: P.skin, bone: p => [B.chest, B.head, clamp((p[1] - 162) / 8, 0, 1)], mat: LOOK.flesh });
+  // a sheet with two sides: rows of points, each with the way out. Ends are pinched shut
+  const sheet = (rows, thick, o) => {
+    const ringOf = (r, t) => [...r.map(q => q[0]), ...r.map(([p, n]) => V.sub(p, V.mul(n, t))).reverse()], last = rows.length - 1;
+    g.loft([ringOf(rows[0], 0.02), ...rows.map(r => ringOf(r, thick)), ringOf(rows[last], 0.02)], { ...o, openStart: 1, openEnd: 1, outer: [5, rows[1][5][1]] });
+  };
+  // vest, open in front, gold along the edge
+  const W = 26, vest = []; for (const y of [104, 110, 117, 124, 131, 138, 145, 151, 156, 161, 165]) { const e = lerp(0.62, 0.86, clamp((y - 104) / 45, 0, 1)); vest.push(Array.from({ length: W }, (_, j) => { const k = j < 2 ? j * 0.022 : j > W - 3 ? 1 - (W - 1 - j) * 0.022 : lerp(0.044, 0.956, (j - 2) / (W - 5)), a = lerp(e, 6.28319 - e, k), p = at(a, y, 2.1); return [p, V.norm([p[0], 0, p[2]])]; })); }
+  sheet(vest, 1.6, { bone: trunk, pal: (i, j) => j === 0 || j === W - 2 || j === W - 1 || j === 2 * W - 1 ? P.trim : j > W ? P.fold : P.vest });
+  // belt, buckle, stone
+  g.loft([[103, 1], [103.4, 3], [112, 3], [112.4, 1]].map(([y, q]) => Array.from({ length: 28 }, (_, j) => at(j / 28 * 6.28319, y, q))), { pal: P.belt, bone: trunk });
+  const disc = (x0, r0, x1, r1, pal, mat) => g.loft([[x0, r0], [x0 + (x1 - x0) * 0.6, r0], [x1, r1]].map(([x, r]) => ring([x, 107.6, 0], UP, RT, r, r, 14)), { pal, bone: B.hip, mat }); disc(14, 5.8, 17.4, 5, P.metal, LOOK.metal); disc(16.6, 3.4, 19, 1.8, P.gem, LOOK.hair);
+  // hips
+  g.loft([[105, 18, 12.4], [98, 20, 14], [90, 20.5, 14.6], [82, 17, 13.4], [75, 8, 9]].map(([y, w, d]) => ring([0, y, 0], FX, RT, d, w, 20)), { pal: P.legs, bone: B.hip });
+
+  // tufts and spikes: a pointed blade along a bent line
+  const spike = (a, b, w, t, pal, bone, o = {}) => {
+    const n = o.n || 5, c = V.add(mix3(a, b, 0.5), o.bend || [0, 0, 0]), pt = k => mix3(mix3(a, c, k), mix3(c, b, k), k), face = o.face || RT;
+    g.loft(Array.from({ length: n + 1 }, (_, i) => { const k = i / n, d = V.norm(V.sub(pt(Math.min(1, k + 0.1)), pt(Math.max(0, k - 0.1)))), u = V.norm(V.cross(d, face)), s = o.sharp ? (k < 0.2 ? 0.86 + 0.7 * k : Math.max(0.02, 1 - (k - 0.2) / 0.8)) : k < 0.3 ? 0.8 + 0.2 * k / 0.3 : Math.max(0.03, 1 - ((k - 0.3) / 0.7) ** 1.35); return ring(pt(k), u, V.cross(u, d), w * s, t * s, o.seg || 6); }), { pal, bone, mat: o.mat || 0 });
+  };
+  // fur collar: a thick roll from the chest round the neck, with tufts
+  const line = [[17.5, 130, 10.5, 1.4], [18, 138, 13.5, 3.2], [15.6, 147, 16.4, 4.6], [10, 156, 18.4, 5.4], [1, 163, 18, 6], [-8, 167, 13, 6.6], [-13, 168.5, 6, 7], [-14.4, 169, 0, 7.2]], full = [...line, ...line.slice(0, -1).reverse().map(([x, y, z, r]) => [x, y, -z, r])], n = 28;
+  const onLine = k => { const q = clamp(k, 0, 1) * (full.length - 1), i = Math.min(full.length - 2, Math.floor(q)), f = q - i; return full[i].map((v, c) => lerp(v, full[i + 1][c], f)); }, middle = [0, 152, 0];
+  g.loft(Array.from({ length: n + 1 }, (_, i) => { const p = onLine(i / n), d = V.norm(V.sub(onLine((i + 0.5) / n), onLine((i - 0.5) / n)).slice(0, 3)), u = V.norm(V.cross(d, V.sub(p, middle))); return ring(p, u, V.cross(d, u), p[3], p[3] * 0.8, 8); }), { pal: P.fur, bone: B.chest });
+  for (let i = 1; i < 34; i++) {
+    const k = i / 34, p = onLine(k), d = V.norm(V.sub(onLine(k + 0.02), onLine(k - 0.02)).slice(0, 3)), out = V.norm(V.sub(p, middle)), side = V.norm(V.cross(d, out)), r = p[3], low = side[1] < 0 ? 1 : -1;
+    for (const [s, l] of [[low, 1.9], [-low, 1.45]]) { const base = V.add(p, V.mul(V.add(V.mul(side, s * 0.7), V.mul(out, 0.45)), r * 0.7)); spike(base, V.add(base, V.mul(V.add(V.mul(side, s), V.add(V.mul(out, 0.42), V.mul(d, (i % 2 ? 0.35 : -0.35)))), r * 0.62 * l)), r * 0.52, r * 0.34, P.fur, B.chest, { face: out, n: 3 }); }
+  }
+
+  for (const [q, s] of [['R', 1], ['L', -1]]) {
+    const arm = B['arm' + q], fore = B['fore' + q], hand = B['hand' + q], A = BRANN_REST[arm], out = V.mul(A[2], s), dn = V.mul(A[1], -1);
+    const slant = (d, rx, rz, up = 0, seg = 16) => Array.from({ length: seg }, (_, j) => { const a = j / seg * 6.28319, c = Math.cos(a), w = Math.sin(a); return V.add(A[3], V.add(V.mul(dn, d - up * Math.max(0, w)), V.add(V.mul(FX, c * rx), V.mul(out, w * rz)))); });
+    const bend = p => { const d = V.dot(V.sub(p, A[3]), dn); return [arm, fore, clamp((d - 32) / 12, 0, 1)]; }, onArm = p => { const k = clamp((Math.abs(p[2]) - 20) / 12, 0, 1); return [B.chest, arm, k]; };
+    // arm: shoulder, biceps, elbow
+    g.loft([[-9, 5, 5], [-6, 9.4, 9], [0, 12, 11], [7, 12.4, 11.2], [14, 11, 10], [21, 11, 9.8], [28, 9.8, 8.8], [36, 8.6, 8], [46, 8, 7.4]].map(([d, x, z]) => slant(d, x, z)), { pal: P.skin, bone: bend, mat: LOOK.flesh });
+    // scars: two thin marks on the outside
+    for (const [d, a0] of [[8, 0.5], [22, 0.8]]) g.loft(Array.from({ length: 6 }, (_, i) => { const k = i / 5, a = a0 + k * 1.5, r = d < 15 ? [12.1, 11] : [10.8, 9.6], n = V.add(V.mul(FX, Math.cos(a)), V.mul(out, Math.sin(a))), c = V.add(A[3], V.add(V.mul(dn, d - k * 4 + (i % 2) * 1.4), V.add(V.mul(FX, Math.cos(a) * r[0]), V.mul(out, Math.sin(a) * r[1])))); return ring(c, dn, n, 0.15 + 1.3 * Math.sin(k * 3.14), 0.7, 5); }), { pal: P.scar, bone: arm, noLine: 1 });
+    // fur round the armhole
+    const hole = a => V.add([0, 153, s * 24], V.add(V.mul(FX, Math.cos(a) * 13), V.mul(V.norm([0, 1, -s * 0.12]), Math.sin(a) * 13.4 - 1.5)));
+    g.loft(Array.from({ length: 19 }, (_, i) => { const a = i / 18 * 6.28319, u = V.norm(V.sub(hole(a), hole(a + 3.1416))); return ring(hole(a), u, RT, 2.6, 3, 6); }), { pal: P.cuff, bone: onArm, openStart: 1, openEnd: 1 });
+    for (let i = 0; i < 17; i++) { const a = i / 17 * 6.28319, c = hole(a), u = V.norm(V.sub(c, hole(a + 3.1416))); spike(c, V.add(c, V.add(V.mul(u, 3.4 + (i % 2) * 1.4), [0, -1, s * (4.2 + (i % 3))])), 2.7, 1.7, P.cuff, onArm, { face: u, n: 3 }); }
+    // gauntlet: leather, flared cuff that rises over the elbow, wrist ring
+    g.loft([[41, 8.6, 8], [48, 9, 8.4], [60, 8, 7.6], [70, 7, 6.6]].map(([d, x, z]) => slant(d, x, z)), { pal: P.leather, bone: bend });
+    g.loft([[46, 9.4, 9, 9], [44.4, 11.4, 11, 10], [45, 12.6, 12.4, 10], [52, 12, 12, 4], [59, 10.4, 10.4, 1], [64, 9.8, 9.6, 0]].map(([d, x, z, u]) => slant(d, x, z, u)), { pal: P.metal, bone: fore, mat: LOOK.metal });
+    g.loft([[62.6, 9.4], [63, 11.4], [67.4, 11.4], [67.8, 9]].map(([d, r]) => slant(d, r, r)), { pal: P.metal, bone: fore, mat: LOOK.metal });
+    for (const a of [0.75, 2.4]) { const n = V.add(V.mul(FX, Math.cos(a)), V.mul(out, Math.sin(a))), c = V.add(A[3], V.add(V.mul(dn, 47.5), V.mul(n, 12))), t = V.norm(V.cross(dn, n)); g.loft([-3.4, -1.6, 1.6, 3.4].map((d, i) => ring(V.add(c, V.mul(dn, d)), t, n, i % 3 ? 1.6 : 0.5, 1, 6)), { pal: P.dark, bone: fore, noLine: 1 }); }
+    // fist: bigger than drawn, so blows read well
+    const H = BRANN_REST[hand], h = p => inBone(H, [p[0], p[1], p[2] * s]);
+    g.loft([[7, 7, 6.4], [2, 8.4, 7.2], [-4, 10.6, 8], [-10, 11.6, 8.2], [-14, 11.2, 7.6], [-16, 9, 5.6]].map(([y, x, z]) => ring(h([0, y, 0.6]), FX, H[2], x, z, 14)), { pal: P.metal, bone: hand, mat: LOOK.metal });
+    const finger = (pts, r, pal, mat) => g.loft(pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = V.norm(V.sub(h(b), h(a))), u = V.norm(V.cross(d, Math.abs(d[2]) > 0.8 ? FX : RT)), z = r * (i === 0 || i === pts.length - 1 ? 0.75 : 1); return ring(h(p), u, V.cross(d, u), z, z, 7); }), { pal, bone: hand, mat });
+    for (let i = 0; i < 4; i++) { const x = 8.4 - i * 5.5, l = [0, 0.8, 0.6, -0.4][i]; finger([[x, -12, 5.4], [x, -16 - l, 4.4], [x, -18.6 - l, 0.6]], 3.2, P.metal, LOOK.metal); finger([[x, -18 - l, 1.6], [x, -18.8 - l, -3.4], [x, -15.4, -7.4], [x, -11, -7]], 2.75, P.skin, LOOK.flesh); }
+    finger([[9, -3, -2], [12.6, -8, -4.6], [10.4, -13, -8.2], [6.4, -14.6, -9.4]], 3, P.metal, LOOK.metal);
+
+    // legs: wide trousers gathered above the boot
+    const thigh = B['thigh' + q], shin = B['shin' + q], foot = B['foot' + q], z0 = s * D.legZ, L = ([y, x, rx, rz], grow) => ring([x, y, z0], FX, [0, 0, s], rx, rz, 16, grow), pleat = a => 1 + 0.035 * Math.sin(a * 5);
+    g.loft([[101, 0, 4, 4], [96, 0, 11, 8], [89, 0, 13.6, 10.8], [76, 0.6, 13.2, 11.4], [64, 1, 12.6, 11.6], [55, 1, 13.2, 12.2], [47, 0.4, 14.2, 13.2], [40, 0, 14.6, 13.4], [35.5, 0, 13.2, 12.2], [33.4, 0, 9.8, 9], [37, 0, 8, 7.6]].map(r => L(r, r[0] < 60 ? pleat : null)), { pal: P.legs, bone: p => [thigh, shin, clamp((60 - p[1]) / 12, 0, 1)] });
+    g.loft([[38, 0, 8.4, 8], [36.6, 0, 9.4, 8.8], [30, -0.4, 9.4, 8.8], [21, -0.3, 8.8, 8.2], [14, 0, 9, 8], [8, 0.6, 9, 7.8]].map(r => L(r)), { pal: P.boots, bone: p => [shin, foot, clamp((19 - p[1]) / 8, 0, 1)] });
+    const S = (x, top, w, low = 2.4) => Array.from({ length: 16 }, (_, j) => { const a = j / 16 * 6.28319, c = Math.cos(a); return [x, c > 0 ? low + (top - low) * c ** 0.7 : low, z0 + s * 0.6 + Math.sin(a) * w]; });
+    g.loft([S(-9.4, 10, 4.6), S(-8.4, 15, 7), S(-2, 16.6, 7.8), S(5, 14.6, 7.9), S(12, 11, 7.8)], { pal: P.boots, bone: foot }); g.loft([S(10.4, 10.4, 7.4), S(11, 12.2, 8.6), S(16, 10.8, 8.4), S(20.4, 8, 6.6), S(23, 4.6, 3.6)], { pal: P.metal, bone: foot, mat: LOOK.metal });
+    g.loft([-10, -9.4, 0, 9, 16, 21.4, 24].map((x, i) => { const w = [3, 7.2, 7.8, 8.8, 8.8, 6.4, 2.6][i], z = z0 + s * 0.6; return [[x, 3, z - w], [x, 3, z + w], [x, 0, z + w], [x, 0, z - w]]; }), { pal: P.dark, bone: foot, flat: 1 });
+
+    // coat: one panel from the front edge round to the split; every row sits on the joints of the chains
+    const X = BRANN_HANG['side' + q], Y = BRANN_HANG['back' + q], N = 15, coat = [];
+    for (let i = 0; i <= 4; i++) coat.push(Array.from({ length: N }, (_, j) => {
+      const k = i / 4, u = j < 2 ? j * 0.05 : j > N - 3 ? 1 - (N - 1 - j) * 0.05 : lerp(0.05, 0.95, (j - 1) / (N - 3)), a = lerp(lerp(0.88, 1.12, k), 3.1416 - lerp(-0.035, 0.2, clamp((k - 0.45) / 0.55, 0, 1)), u), c = Math.cos(a), w = Math.sin(a), y = 105.5 - k * (55 + 4 * Math.sin(u * 3.14 + 2.2)), wave = 1 + 0.045 * k * Math.sin(a * 7);
+      return [[Math.sign(c) * Math.abs(c) ** 0.86 * lerp(15.4, 26, k) * wave, y, s * Math.sign(w) * Math.abs(w) ** 0.86 * lerp(21.2, 34, k) * wave], V.norm([c, 0.1, s * w])];
+    }));
+    const lvl = p => clamp(Math.round((105.5 - p[1]) / 14.4) - 1, 0, 3);
+    sheet(coat, 1.1, { pal: (i, j) => { const m = j % (2 * N - 1), edge = m === 0 || j === 2 * N - 2 || i > 2 && (j === N - 2 || j === N) || j === N - 1 && i > 2 || i >= 5; return edge ? P.trim : j >= N ? P.fold : P.vest; }, bone: p => { const a = Math.atan2(Math.abs(p[2]) / 1.35, p[0]), k = clamp((a - 1.5) / 1.1, 0, 1); return [X.first + lvl(p), Y.first + lvl(p), k * k * (3 - 2 * k)]; } });
+  }
+  // the loose end of the belt
+  const st = BRANN_HANG.strap, so = BRANN_REST[st.first][3];
+  g.loft(Array.from({ length: 7 }, (_, i) => ring([so[0], so[1] - i / 2 * st.len, so[2]], RT, FX, 2.7 + i * 0.12, i === 6 ? 0.4 : 0.8, 8)), { pal: P.metal, bone: p => linkOf(st, (so[1] - p[1]) / st.len) });
+  buildBrannHead(g, spike); return g.mesh();
+}
+function buildBrannHead(g, spike) {
+  const P = BP, head = NB.head, O = BRANN_REST[head][3], at = (x, y, z) => [O[0] + x, O[1] + y, O[2] + z], bell = (d, w) => Math.exp(-d * d / (w * w));
+  const face = [[1.4, 7.6, 3.6, 3], [3, 9.4, 5.8, 0], [6, 10.2, 7.8, -4], [8, 10.4, 8.5, -6], [10, 10.3, 8.9, -7.4], [12, 10.2, 9.2, -8.4], [14.6, 10, 9.4, -9], [17.4, 10.6, 9.5, -9.6], [21, 10.4, 9.5, -9.8], [25, 9.2, 8.8, -9.2], [29, 5, 6, -6]];
+  g.loft(face.map(([y, f, w, b]) => Array.from({ length: 30 }, (_, j) => {
+    const a = j / 30 * 6.28319, c = Math.cos(a), n = Math.sin(a), z = Math.sign(n) * Math.abs(n) ** 0.86 * w; let x = (f + b) / 2 + Math.sign(c) * Math.abs(c) ** 0.68 * (f - b) / 2;
+    if (c > 0) x += 2.9 * bell(z, 1.9) * bell(y - 11.6, 2.2) - 0.7 * bell(Math.abs(z) - 4.4, 2) * bell(y - 14.8, 1.8) + 0.5 * bell(Math.abs(z) - 4, 3) * bell(y - 17.6, 1.4);      // nose, eye hollows, brow
+    return at(x, y, z);
+  })), { pal: P.skin, bone: head, mat: LOOK.face, round: at(-1, 15, 0) });
+  for (const s of [1, -1]) g.loft([[8.8, 1.7, 2.6], [10.2, 2.4, 3.5], [11.2, 1.8, 2.8]].map(([z, x, y]) => ring(at(-1.4 - (z - 8) * 0.5, 13.6, s * z), FX, UP, x, y, 9)), { pal: P.skin, bone: head });
+  const root = V.add(O, [0, 17, 0]), wild = p => [head, MANE, clamp((Math.hypot(...V.sub(p, root)) - 13) / 22, 0, 1)], hair = { mat: LOOK.hair, n: 7, seg: 7, sharp: 1 };
+  // skull cap under the flames, high over the forehead, low behind
+  const N = 24, cap = k => Array.from({ length: N }, (_, j) => { const a = j / N * 6.28319, c = Math.cos(a), e = (c > 0.3 ? 0.98 : c > -0.3 ? lerp(1.75, 0.98, (c + 0.3) / 0.6) : 2.2) * k; return at(-0.6 + c * Math.sin(e) * 11, 17.4 + Math.cos(e) * 13, Math.sin(a) * Math.sin(e) * 10.6); });
+  g.loft([cap(0.1), cap(0.35), cap(0.65), cap(0.88), cap(1)], { pal: P.hair, bone: head, mat: LOOK.hair });
+  const S = (a, b, w, pal = P.hair, bend = [0, 2.5, 0]) => { for (const s of a[2] || b[2] ? [1, -1] : [1]) spike(at(a[0], a[1], a[2] * s), at(a[0] + (b[0] - a[0]) * 1.2, a[1] + (b[1] - a[1]) * 1.2, (a[2] + (b[2] - a[2]) * 1.15) * s), w, w * 0.8, pal, wild, { ...hair, bend: [bend[0], bend[1], (bend[2] || 0) * s], face: V.norm([0.3, 0.2, s]) }); };
+  // flames: middle, then pairs going back
+  S([5, 26, 0], [2, 43, 0], 5.6, P.hair, [3, 0, 0]); S([-2, 27, 0], [-13, 44, 0], 6, P.hair, [2, 3, 0]); S([-7, 23, 0], [-24, 34, 0], 6, P.hair, [0, 4, 0]); S([-9, 16, 0], [-27, 20, 0], 5.6, P.hair, [0, 3, 0]); S([-9, 10, 0], [-21, 8, 0], 4.6, P.hair, [0, 1, 0]);
+  S([5, 25, 4.5], [2, 37, 9.5], 4.8, P.hair, [2, 0, 1]); S([-1, 26, 5], [-10, 39, 11], 5.4, P.hair, [1, 2, 2]); S([-6, 23, 6], [-21, 31, 11], 5.4, P.hair, [0, 3, 2]); S([1, 22, 8], [-7, 31, 18], 4.8, P.hair, [1, 2, 2]); S([-5, 18, 8], [-18, 23, 17], 5, P.hair, [0, 2, 2]);
+  S([-8, 15, 6], [-23, 14, 11], 4.8, P.hair, [0, 2, 2]); S([-5, 12, 8.4], [-15, 9, 14], 4, P.hair, [0, 1, 2]); S([-7, 9, 5], [-17, 3, 7], 4, P.hair, [0, 0, 1]);
+  // yellow streaks at the hairline and temples
+  S([9.4, 23.4, 2.4], [4, 34, 6], 3.2, P.tip, [3, 2, 0]); S([8.4, 22.6, 5.6], [-2, 30.5, 13], 3.6, P.tip, [3, 2, 2]); S([5.4, 20.4, 8.4], [-9, 25.5, 14.4], 3.4, P.tip, [2, 2, 3]); S([10, 23.6, 0], [7, 31, 0], 2.8, P.hair, [2, 1, 0]);
+  // beard: tufts along the jaw, the part round the mouth is painted
+  const T = (a, b, w) => S(a, b, w, P.hair, [1.2, 0, 0.4]);
+  T([9, 4, 0], [11, -9, 0], 4.4); T([8.4, 4.4, 3.4], [10.4, -5.5, 3.6], 3.8); T([7, 5, 5.8], [8.4, -3.4, 7], 3.6); T([4, 6.6, 7.8], [5, -1.4, 9.4], 3.4); T([1.4, 10, 9], [1, 1.6, 10.4], 3); T([1.6, 15.5, 9.2], [2, 7, 10], 2.4);
+}
+
+/* His six faces, and the lines of his chest. */
+function brannFace(t, L, mood) {
+  const { g, curve, oval, ink } = t, angry = mood === 'fierce', hurt = mood === 'hurt', shape = (pts, col, w) => { g.beginPath(); pts.forEach((p, i) => i ? (p.length > 2 ? g.quadraticCurveTo(...p) : g.lineTo(...p)) : g.moveTo(...p)); g.closePath(); g.fillStyle = col; g.fill(); if (w) { g.strokeStyle = ink; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); } };
+  // short beard and moustache on the skin
+  shape([[-10, 9], [-8.4, 12.6], [-5, 14.2, -3.4, 13.7], [0, 13.2, 3.4, 13.7], [5, 14.2, 8.4, 12.6], [10, 9], [10, 20], [-10, 20]], L.pal.hair); for (const s of [1, -1]) curve([[s * 8.3, 12.7], [s * 5, 14.2], [s * 3, 13.7]], 0.28);
+  shape([[-1.7, 18.2], [0, 17.8, 1.7, 18.2], [0.9, 19.3], [-0.9, 19.3]], L.pal.skin);
+  for (const s of [1, -1]) {
+    g.save(); g.scale(s, 1);
+    if (mood === 'calm' || angry || mood === 'happy') {
+      const eye = [[2.3, 9.8], [4.6, 8.5, 7.5, 8.3], [6.8, 10.1, 4.8, 10.4], [3.3, 10.5, 2.3, 9.8]];
+      if (angry) { g.save(); g.shadowColor = L.glow; g.shadowBlur = 26; shape(eye, L.glow); shape(eye, L.glow); g.restore(); shape(eye, L.glow); oval(4.9, 9.4, 1.5, 0.75, '#fffdf0'); }
+      else { shape(eye, '#fff'); g.save(); g.clip(); oval(4.9, 9.3, 1.15, 1.2, L.eyeDark); oval(4.9, 9.5, 0.85, 0.85, L.eye); oval(4.9, 9.3, 0.42, 0.5, ink); g.restore(); oval(4.9 - s * 0.5, 8.8, 0.3, 0.35, '#fff'); }
+      curve([[1.9, 9.8], [4.6, 8.1], [8, 8]], 0.55); curve([[3, 10.6], [5, 11], [6.8, 10.2]], 0.24);
+    } else if (hurt) { curve([[2.4, 8.9], [6.9, 9.6]], 0.55); curve([[6.9, 9.6], [3.2, 10.3]], 0.4); } else curve([[2.2, 9.6], [4.8, 10.9], [7.6, 9.4]], 0.55);
+    if (mood === 'out') shape([[1.8, 6.2], [4, 6.2, 7.9, 8], [7.6, 6.4], [4, 4.6, 1.9, 4.8]], L.pal.hair, 0.28); else shape(angry || hurt ? [[1.2, 8.4], [4, 6.9, 8.4, 6.2], [8.7, 4.6], [4, 5, 1.1, 6.6]] : [[1.1, 8.7], [4, 7.4, 8.4, 6.7], [8.8, 5.1], [4, 5.5, 1, 6.9]], L.pal.hair, 0.28);
+    curve([[1.9, 12.2], [1.7, 13.1], [0.8, 13]], 0.24, '#8d4a3c'); g.restore();
+  }
+  if (angry || hurt) curve([[0.4, 7.6], [0.4, 6]], 0.24, '#8d4a3c');
+  if (angry) { shape([[-3, 14.8], [0, 14, 3, 14.8], [3.2, 18.4, 0, 18.5], [-3.2, 18.4, -3, 14.8]], '#6a1f2c', 0.35); shape([[-2.5, 14.9], [0, 14.4, 2.5, 14.9], [2.2, 15.8], [-2.2, 15.8]], '#fff'); oval(0, 17.7, 1.6, 0.6, '#d9706c'); }
+  else if (hurt || mood === 'happy') { const d = hurt ? 0 : 0.8; shape([[-2.9, 15.3 - d * 0.4], [0, 15.4 + d * 0.5, 2.9, 15.3 - d * 0.4], [2.4, 17, 0, 17.1 + d * 0.3], [-2.4, 17, -2.9, 15.3 - d * 0.4]], '#fff', 0.35); curve([[-2.5, 16.2], [0, 16.4], [2.5, 16.2]], 0.18); }
+  else if (mood === 'out') shape([[-1.8, 16], [0, 15.2, 1.8, 16.2], [0, 17.2, -1.8, 16]], '#6a1f2c', 0.3); else curve([[-2.4, 16.5], [0, 15.9], [2.4, 16.5]], 0.45);
+}
+/* One unit = one unit of the body; x to his left, y down from his neck. */
+function brannChest({ g, curve }, L) {
+  const m = L.lines, both = (p, w) => { for (const s of [1, -1]) curve(p.map(([x, y]) => [x * s, y]), w, m); };
+  both([[1.6, 30.6], [9, 32], [17, 25]], 0.8); both([[2, 9], [7, 7.4], [15, 7.8]], 0.6); curve([[0, 14], [0.4, 22], [0, 30]], 0.6, m); curve([[0, 33], [0.3, 46], [0, 60]], 0.55, m);
+  for (const y of [38, 45.6, 53]) both([[0.8, y], [4.6, y + 0.9], [8.4, y - 1]], 0.55); both([[9.4, 34], [10.8, 44], [9.2, 58]], 0.5);
+  g.fillStyle = L.pal.scar; g.strokeStyle = m; g.lineWidth = 0.35; g.lineJoin = 'round'; g.beginPath(); [[9.6, 13], [6.6, 20], [7.4, 21], [1.6, 28], [2.2, 29], [-6.4, 37.4], [-1, 30], [-1.8, 29], [3.4, 22.6], [2.8, 21.6]].forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fill(); g.stroke();
+}
+const BRANN_LOOKS = [
+  { eye: '#f0b53c', eyeDark: '#8a5a1a', glow: '#ffd23c', lines: '#b06a4c', pal: { hair: '#f2662c', tip: '#ffc040', skin: '#eaa577', vest: '#5a3c56', fur: '#f5e6c8', cuff: '#f5e6c8', metal: '#dba944', belt: '#40384a', legs: '#94304a', boots: '#443850', gem: '#e02c3c', scar: '#e0695a', leather: '#7a5238', fold: '#38243a', trim: '#e2b04a', dark: '#2a2030' } },
+  { eye: '#c98a3c', eyeDark: '#6a4520', glow: '#6ff0ff', lines: '#a8644a', pal: { hair: '#8fd2ee', tip: '#f6fdff', skin: '#e39c70', vest: '#ccd0dc', fur: '#7e95b6', cuff: '#eceef4', metal: '#bcc2ce', belt: '#363c66', legs: '#42528c', boots: '#3c4676', gem: '#3cd0d4', scar: '#74dce4', leather: '#5c4c50', fold: '#8a90aa', trim: '#a4abbe', dark: '#262a44' } },
+];
+/* ---------- From a flat pose to bones, in roof space ---------- */
+function bones3D(f, alpha) {
+  const { dims: D, count } = CAST[f.id], [, shY, shZ] = D.shoulder, sword = f.id === 'nagi', an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), b = [], side = RT, p3 = (p, z = 0) => [p[0], -p[1], z];
   const step = f.state === 'step' ? Math.sin(clamp(f.t / f.cfg.step.move, 0, 1) * Math.PI) : 0, lean = step * 0.3 * f.stepDir * f.facing;
   const up = [Math.sin(s.ta), Math.cos(s.ta), 0], gap = clamp((s.ha1[0] - s.ha2[0]) * 0.006, -0.42, 0.42), lying = f.state === 'down' || !f.grounded && f.state === 'hit';
   b[NB.hip] = twist(boneAt(p3(s.hip), V.norm(mix3(UP, up, clamp(Math.abs(s.rot), 0.35, 1))), side), gap * 0.25);
-  b[NB.chest] = twist(boneAt(V.add(p3(s.hip), V.mul(up, 11)), up, side), lying ? 0 : gap);
+  b[NB.chest] = twist(boneAt(V.add(p3(s.hip), V.mul(up, D.waist)), up, side), lying ? 0 : gap);
   // the head stays on the opponent, and turns a little toward the viewer
   const th = (turn3.get(f) ?? wantedTurn(f)) + sweep(f), look = Math.sin(cam3.yaw) * Math.sin(th) + Math.cos(cam3.yaw) * Math.cos(th), nod = lying ? s.ha : s.ha * 0.55 - 0.1;
-  b[NB.head] = twist(boneAt(inBone(b[NB.chest], [0, 35, 0]), [Math.sin(nod), Math.cos(nod), 0], side), lying ? 0 : -0.8 * look);
-  const grip = clamp(1.5 - Math.hypot(s.ha1[0] - s.ha2[0], s.ha1[1] - s.ha2[1]) / 16, 0, 1);      // both hands on the sword
+  b[NB.head] = twist(boneAt(inBone(b[NB.chest], D.head), [Math.sin(nod), Math.cos(nod), 0], side), lying ? 0 : -0.8 * look);
+  const grip = !sword ? 0 : clamp(1.5 - Math.hypot(s.ha1[0] - s.ha2[0], s.ha1[1] - s.ha2[1]) / 16, 0, 1);      // both hands on the sword
   for (const [q, z, el, ha] of [['R', 1, s.el1, s.ha1], ['L', -1, s.el2, s.ha2]]) {
-    const sh = inBone(b[NB.chest], [0, 29, z * 13]), to = p3(ha, lerp(z * 13, z > 0 ? 3 : 1, grip)), pole = p3(el, z * 24), [e, h] = limb3(sh, to, 26, 27, V.add(pole, [0, -4, 0]));
+    const sh = inBone(b[NB.chest], [0, shY, z * shZ]), to = p3(ha, lerp(z * D.handZ, z > 0 ? 3 : 1, grip)), pole = p3(el, z * (shZ + 11)), [e, h] = limb3(sh, to, D.arm, D.fore, V.add(pole, [0, -4, 0]));
     b[NB['arm' + q]] = boneAt(sh, V.sub(sh, e), side); b[NB['fore' + q]] = boneAt(e, V.sub(e, h), side); b[NB['hand' + q]] = boneAt(h, V.sub(e, h), side);
   }
   for (const [q, z, hj, kn, an_, fa] of [['L', -1, s.hj1, s.kn1, s.an1, s.fa1], ['R', 1, s.hj2, s.kn2, s.an2, s.fa2]]) {
-    const w = 7.5 + step * 6, top = inBone(b[NB.hip], [0, 0, z * 7.5]), [e, a] = limb3(top, p3(an_, z * w), 43, 42, p3(kn, z * (w + (z > 0 ? 17 : 6))));
+    const w = D.footZ + step * 6, top = inBone(b[NB.hip], [0, 0, z * D.legZ]), [e, a] = limb3(top, p3(an_, z * w), D.thigh, D.shin, p3(kn, z * (w + (z > 0 ? D.knee[0] : D.knee[1]))));
     b[NB['thigh' + q]] = boneAt(top, V.sub(top, e), side); b[NB['shin' + q]] = boneAt(e, V.sub(e, a), side);
     const toe = [Math.cos(fa), -Math.sin(fa), 0]; b[NB['foot' + q]] = [toe, V.cross(side, toe), side, a];
   }
-  // sword: grip in the closed fist
-  const dir = [Math.cos(s.wa), Math.sin(s.wa), 0]; b[NB.sword] = [dir, V.cross(side, dir), side, inBone(b[NB.handR], [0, -6.4, -1.6])];
-  // scabbard: behind the left hip, lifted when it would touch the floor
-  const H = b[NB.hip], from = inBone(H, [5, 8, -14.5]), reach = V.sub(inBone(H, [-46, -42, -29]), from); reach[1] = Math.max(reach[1], 5 - from[1]); b[NB.scab] = boneAt(from, V.mul(reach, -1), side);
+  if (sword) {                                          // grip in the closed fist; scabbard behind the left hip, lifted when it would touch the floor
+    const dir = [Math.cos(s.wa), Math.sin(s.wa), 0]; b[NB.sword] = [dir, V.cross(side, dir), side, inBone(b[NB.handR], [0, -6.4, -1.6])];
+    const H = b[NB.hip], from = inBone(H, [5, 8, -14.5]), reach = V.sub(inBone(H, [-46, -42, -29]), from); reach[1] = Math.max(reach[1], 5 - from[1]); b[NB.scab] = boneAt(from, V.mul(reach, -1), side);
+  } else { const h = b[NB.head], t = game.clock; b[MANE] = twist(boneAt(h[3], V.add(h[1], V.add(V.mul(h[0], Math.sin(t * 0.17) * 0.035 - 0.02), V.mul(h[2], Math.sin(t * 0.11) * 0.03))), h[2]), 0); }
   // place on the roof: lean, turn, move
   const [X, Z] = spot(f, alpha), Y = -lerp(f.py, f.y, alpha), c = Math.cos(th), n = Math.sin(th), lc = Math.cos(lean), ln = Math.sin(lean), rattle = f.state === 'hit' && game.hitstop > 0 ? (game.hitstop % 2 ? 4 : -4) : 0;
   const spin = v => { const y = v[1] * lc - v[2] * ln, z = v[2] * lc + v[1] * ln; return [v[0] * c + z * n, y, z * c - v[0] * n]; };
-  for (const q of b) { for (let i = 0; i < 4; i++) q[i] = spin(q[i]); q[3] = [q[3][0] + X + rattle, q[3][1] + Y, q[3][2] + Z]; }
+  for (const q of b) if (q) { for (let i = 0; i < 4; i++) q[i] = spin(q[i]); q[3] = [q[3][0] + X + rattle, q[3][1] + Y, q[3][2] + Z]; }
   return b;
 }
 
 /* ---------- Hanging hair and cloth: chains with weight and wind, kept out of the body ---------- */
 const cloth3 = new WeakMap();
 function hangAt(f, b, h) { return inBone(b[NB[h.on]], h.at); }
+/* Moves p (or the place `w` of the way from p to o, and then both) out of a rounded limb B = [end, end, thickness]. */
+function pushOut(p, o, w, B, push, lean) {
+  const a = B[0], b = B[1], r = B[2], px = o ? p[0] + (o[0] - p[0]) * w : p[0], py = o ? p[1] + (o[1] - p[1]) * w : p[1], pz = o ? p[2] + (o[2] - p[2]) * w : p[2];
+  const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], k = clamp(((px - a[0]) * x + (py - a[1]) * y + (pz - a[2]) * z) / (x * x + y * y + z * z || 1), 0, 1);
+  let dx = px - a[0] - x * k, dy = py - a[1] - y * k, dz = pz - a[2] - z * k; const d2 = dx * dx + dy * dy + dz * dz; if (d2 >= r * r) return;
+  const len = Math.sqrt(d2), s = len > 3 ? 1 / len : 0; dx = dx * s + push[0] * lean; dy = dy * s + push[1] * lean; dz = dz * s + push[2] * lean;
+  const q = (r - len) / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1); p[0] += dx * q; p[1] += dy * q; p[2] += dz * q; if (o) { o[0] += dx * q; o[1] += dy * q; o[2] += dz * q; }
+}
 function stepCloth(f) {
-  const b = nagiBones(f, 1), body = [[inBone(b[NB.hip], [0, -4, 0]), inBone(b[NB.chest], [0, 24, 0]), 10.5], [b[NB.thighR][3], b[NB.shinR][3], 8.6], [b[NB.thighL][3], b[NB.shinL][3], 8.6], [inBone(b[NB.head], [-0.5, 17, 0]), inBone(b[NB.head], [-0.5, 17, 0]), 11.5]];
+  const { hang: HANG, girth: [gb, gl_, gh, gk] } = CAST[f.id], b = bones3D(f, 1), body = [[inBone(b[NB.hip], [0, -4, 0]), inBone(b[NB.chest], [0, 24, 0]), gb], [b[NB.thighR][3], b[NB.shinR][3], gl_], [b[NB.thighL][3], b[NB.shinL][3], gl_], [inBone(b[NB.head], [-0.5, 17, 0]), inBone(b[NB.head], [-0.5, 17, 0]), gh]];
+  if (gk) for (const q of ['shinR', 'shinL']) body.push([b[NB[q]][3], inBone(b[NB[q]], [0, -12, 0]), gk]);
   let all = cloth3.get(f); const back = V.mul(b[NB.hip][0], -1), t = game.clock;
   if (!all) cloth3.set(f, all = {});
   for (const name in HANG) {
-    const h = HANG[name], root = hangAt(f, b, h), parent = b[NB[h.on]]; let c = all[name];
+    const h = HANG[name], root = hangAt(f, b, h), parent = b[NB[h.on]], turned = v => [0, 1, 2].map(k => parent[0][k] * v[0] + parent[1][k] * v[1] + parent[2][k] * v[2]), push = h.push ? turned(h.push) : back, flare = h.stiff ? V.norm(turned(h.dir)) : null; let c = all[name];
     if (!c || Math.hypot(...V.sub(c[0].p, root)) > 90) c = all[name] = Array.from({ length: h.n + 1 }, (_, i) => { const p = V.add(root, [back[0] * i * 2, -i * h.len, back[2] * i * 2]); return { p, o: p, q: p }; });
     c.forEach((m, i) => {
       m.q = m.p; if (!i) { m.p = root; return; }
       const v = V.sub(m.p, m.o), gust = h.wind * (0.85 + 0.6 * Math.sin(t * 0.09 + i * 0.5)), lift = h.wind * 0.75 * Math.sin(t * 0.15 - i * 1.25), sway = Math.sin(t * 0.13 - i * 0.8 + root[0] * 0.02) * h.wind * 0.35; m.o = m.p;
-      m.p = [0, 1, 2].map(k => m.p[k] + clamp(v[k] * 0.9, -22, 22) + back[k] * gust + parent[2][k] * sway - (k === 1 ? h.drop - lift : 0));
+      m.p = [0, 1, 2].map(k => m.p[k] + clamp(v[k] * 0.9, -22, 22) + back[k] * gust + parent[2][k] * sway - (k === 1 ? h.drop - lift : 0) + (flare ? (root[k] + flare[k] * h.len * i - m.p[k]) * h.stiff : 0));
     });
+    for (const m of c) m.p = [...m.p];                  // from here on moved in place, to keep this quick
     for (let pass = 0; pass < 5; pass++) {
       for (let i = 1; i < c.length; i++) {
-        const A = c[i - 1], B = c[i], d = V.sub(B.p, A.p), len = Math.hypot(...d) || 1, k = (len - h.len) / len;
-        if (i === 1) B.p = V.sub(B.p, V.mul(d, k)); else { A.p = V.add(A.p, V.mul(d, k / 2)); B.p = V.sub(B.p, V.mul(d, k / 2)); }
+        const a = c[i - 1].p, m = c[i].p, x = m[0] - a[0], y = m[1] - a[1], z = m[2] - a[2], len = Math.sqrt(x * x + y * y + z * z) || 1, q = (len - h.len) / len, w = i === 1 ? 0 : q / 2, v = q - w;
+        a[0] += x * w; a[1] += y * w; a[2] += z * w; m[0] -= x * v; m[1] -= y * v; m[2] -= z * v;
       }
-      for (let i = 1; i < c.length; i++) for (const [A, B, r] of body) {          // push out of the body
-        const m = c[i], ab = V.sub(B, A), k = clamp(V.dot(V.sub(m.p, A), ab) / (V.dot(ab, ab) || 1), 0, 1), d = V.sub(m.p, V.add(A, V.mul(ab, k))), len = Math.hypot(...d);
-        if (len < r) { const front = name === 'front' ? b[NB.hip][0] : back, n = len > 3 ? V.norm(V.add(V.mul(d, 1 / len), V.mul(front, 0.6))) : front; m.p = V.add(m.p, V.mul(n, r - len)); }
+      for (let i = 1; i < c.length; i++) for (const B of body) {
+        pushOut(c[i].p, null, 0, B, push, 0.6);
+        if (h.mate && pass > 2) { const o = all[h.mate][i].p; pushOut(c[i].p, o, 0.3, B, push, 0.5); pushOut(c[i].p, o, 0.6, B, push, 0.5); }      // the cloth between two chains
       }
-      for (const m of c) if (m.p[1] < 1.5) m.p = [m.p[0], 1.5, m.p[2]];
+      for (const m of c) if (m.p[1] < 1.5) m.p[1] = 1.5;
     }
   }
 }
-const boneData = new Float32Array(NBONES * 12), palData = new Float32Array(48);
-/* The 39 bones for the graphics chip: each one takes a point of the resting model to where it is now. */
+const boneData = new Float32Array(44 * 12), palData = new Float32Array(48);
+/* The bones for the graphics chip: each one takes a point of the resting model to where it is now. */
 function loadBones(f, alpha) {
-  const b = nagiBones(f, alpha), all = cloth3.get(f), k = game.frozen || game.paused ? 1 : alpha;
+  const { hang: HANG, rest: REST } = CAST[f.id], b = bones3D(f, alpha), all = cloth3.get(f), k = game.frozen || game.paused ? 1 : alpha;
   for (const name in HANG) {
     const h = HANG[name], c = all && all[name], root = hangAt(f, b, h), side = b[NB[h.on]][2]; let at = root;
     for (let i = 0; i < h.n; i++) {
@@ -2847,13 +2986,20 @@ function loadBones(f, alpha) {
     for (let r = 0; r < 3; r++) { const row = [0, 1, 2].map(c => B[0][r] * R[0][c] + B[1][r] * R[1][c] + B[2][r] * R[2][c]), at = i * 12 + r * 4; boneData[at] = row[0]; boneData[at + 1] = row[1]; boneData[at + 2] = row[2]; boneData[at + 3] = B[3][r] - V.dot(row, R[3]); }
   });
 }
-function drawNagi3D(f, alpha, mode, use) {
-  const M = use(S3.skin), look = f.alt ? 1 : 0, mood = Math.max(0, MOODS.indexOf(moodOf(f))), pal = NAGI_LOOKS[look].pal;
-  if (mode === 0) loadBones(f, alpha); f.bones3 = mode === 0 ? boneData.slice() : f.bones3;
-  Object.keys(PAL).forEach((n, i) => palData.set(rgb(pal[n]), i * 3));
+/* Everything that differs between the two characters. girth: how far cloth stays from trunk, legs and head. */
+const CAST = {
+  nagi:  { dims: NAGI_DIMS, hang: HANG, rest: REST, girth: [10.5, 8.6, 11.5], build: buildNagi, looks: NAGI_LOOKS, names: Object.keys(PAL), face: nagiFace },
+  brann: { dims: BRANN_DIMS, hang: BRANN_HANG, rest: BRANN_REST, girth: [15, 17.5, 11, 17], build: buildBrann, looks: BRANN_LOOKS, names: Object.keys(BP), face: brannFace, extra: brannChest },
+};
+function setupCast() { for (const C of Object.values(CAST)) { C.mesh = C.build(); C.faces = C.looks.map(L => paintFaces(L, C.face, C.extra)); } }
+/* mode 0 = surface, 1 = outline, 2 = shadow. The bones are worked out once per picture. */
+function drawFighter3D(f, alpha, mode, use) {
+  const M = use(S3.skin), C = CAST[f.id], look = f.alt ? 1 : 0, mood = Math.max(0, MOODS.indexOf(moodOf(f)));
+  if (mode === 0) { loadBones(f, alpha); f.bones3 = boneData.slice(); }
+  C.names.forEach((n, i) => palData.set(rgb(C.looks[look].pal[n]), i * 3));
   gl.uniform4fv(M.uB, f.bones3); gl.uniform3fv(M.uPal, palData); gl.uniform1i(M.uMode, mode); gl.uniform1i(M.uFlash, f.flash > 0 ? 1 : 0);
-  gl.uniform3f(M.uFace, REST[NB.head][3][1] + 24, mood % 3, mood / 3 | 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S3.faces[look]); gl.uniform1i(M.uTex, 0);
-  drawMesh(S3.nagi);
+  gl.uniform3f(M.uFace, C.rest[NB.head][3][1] + 24, mood % 3, mood / 3 | 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, C.faces[look]); gl.uniform1i(M.uTex, 0);
+  drawMesh(C.mesh);
 }
 /* <<< characters */
 
@@ -2875,7 +3021,7 @@ function wantedView() {
 function stepCamera() {
   const v = wantedView(), snap = cam3.who !== game.fighters[0], k = snap || game.phase === 'intro' ? 1 : VIEW3D.follow;
   cam3.who = game.fighters[0]; for (const n of ['x', 'z', 'w', 'yaw']) cam3[n] += (v[n] - cam3[n]) * k;
-  for (const f of game.fighters) { const want = wantedTurn(f), now = turn3.get(f) ?? want; turn3.set(f, now + clamp(want - now, -0.42, 0.42)); if (f.id === 'nagi' && f.anim && !game.frozen) stepCloth(f); }
+  for (const f of game.fighters) { const want = wantedTurn(f), now = turn3.get(f) ?? want; turn3.set(f, now + clamp(want - now, -0.42, 0.42)); if (f.anim && !game.frozen) stepCloth(f); }
 }
 function aimCamera() {
   if (DEBUG.view) { cam3.x = DEBUG.view.x; cam3.z = DEBUG.view.z; cam3.w = DEBUG.view.w; }
@@ -2918,7 +3064,7 @@ function setup3D() {
   const names = ['uVP', 'uOut', 'uL', 'uS', 'uEye', 'uCut', 'uMode'];
   S3.main = program(VS, FS, names); S3.sky = program(SKY_VS, SKY_FS, ['uR', 'uU', 'uF', 'uS']); S3.trail = program(TRAIL_VS, TRAIL_FS, ['uVP']);
   S3.roof = buildRoof(); S3.city = buildCity(); S3.live = limbMesh(); S3.limb = program(LIMB_VS, FS, names); S3.net = program(VS, FENCE_FS, ['uVP', 'uCut', 'uMode']); S3.empty = gl.createVertexArray();
-  S3.skin = program(SKIN_VS, SKIN_FS, [...names, 'uB', 'uPal', 'uFlash', 'uFace', 'uTex']); S3.nagi = buildNagi(); S3.faces = NAGI_LOOKS.map(paintFaces);
+  S3.skin = program(SKIN_VS, SKIN_FS, [...names, 'uB', 'uPal', 'uFlash', 'uFace', 'uTex']); setupCast();
   S3.tvao = gl.createVertexArray(); S3.tb = gl.createBuffer(); gl.bindVertexArray(S3.tvao); gl.bindBuffer(gl.ARRAY_BUFFER, S3.tb); gl.bufferData(gl.ARRAY_BUFFER, trailData.byteLength, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
 }
@@ -2927,13 +3073,13 @@ function draw3D(alpha) {
   const L = V.norm(VIEW3D.light), S = V.norm(VIEW3D.sun), g = S3.live.limbs, F = cam3.F, cut = [F[0], 0, F[2], F[0] * cam3.eye[0] + F[2] * cam3.eye[2] + cam3.cut];   // anything nearer than this hides the fight
   gl.viewport(0, 0, canvas3.width, canvas3.height); gl.clearColor(0.1, 0.05, 0.2, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-  g.clear(); game.fighters.forEach(f => { if (!f.anim) animate(f); if (f.id !== 'nagi') addFighter(g, f, alpha); }); const bodies = g.n;
+  g.clear(); game.fighters.forEach(f => { if (!f.anim) animate(f); });
   for (const x of AIR_UNITS) if (cam3.F[0] * x + cam3.F[2] * -190 > cut[3]) for (let q = 0; q < 4; q++) { const a = game.clock * 0.19 + x + q * Math.PI / 2; g.capsule([x, 46, -190], 5, [x + Math.cos(a) * 28, 46 + Math.sin(a) * 28, -190], 7, rgb('#d8a0bc')); }
   gl.bindBuffer(gl.ARRAY_BUFFER, S3.live.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.v, 0, g.n * LIMB_FLOATS);
   const use = M => { gl.useProgram(M.p); gl.uniformMatrix4fv(M.uVP, false, cam3.vp); gl.uniform3fv(M.uL, L); gl.uniform3fv(M.uS, S); gl.uniform3fv(M.uEye, cam3.eye); gl.uniform4fv(M.uCut, M === S3.limb ? [0, 0, 0, -1] : cut); /* fighters are never left out */ gl.uniform1f(M.uOut, VIEW3D.outline * cam3.px); return M; };
   // nearest things first, so hidden pixels are skipped; mode 0 = surface, 1 = outline, 2 = shadow
   const limb = use(S3.limb); gl.uniform1i(limb.uMode, 0); drawLimbs(S3.live, g.n); gl.uniform1i(limb.uMode, 1); gl.cullFace(gl.FRONT); drawLimbs(S3.live, g.n);
-  const real = game.fighters.filter(f => f.id === 'nagi'); for (const f of real) { gl.cullFace(gl.BACK); drawNagi3D(f, alpha, 0, use); gl.cullFace(gl.FRONT); drawNagi3D(f, alpha, 1, use); }
+  for (const f of game.fighters) { gl.cullFace(gl.BACK); drawFighter3D(f, alpha, 0, use); gl.cullFace(gl.FRONT); drawFighter3D(f, alpha, 1, use); }
   const M = use(S3.main); gl.uniform1i(M.uMode, 1); drawMesh(S3.roof); gl.cullFace(gl.BACK); gl.uniform1i(M.uMode, 0); gl.disable(gl.CULL_FACE); drawMesh(S3.roof);
   gl.useProgram(S3.net.p); gl.uniformMatrix4fv(S3.net.uVP, false, cam3.vp); gl.uniform4fv(S3.net.uCut, cut); gl.uniform1i(S3.net.uMode, 0); drawMesh(S3.fence);
   gl.useProgram(M.p); gl.enable(gl.CULL_FACE); drawMesh(S3.city);
@@ -2941,7 +3087,7 @@ function draw3D(alpha) {
   gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE); gl.bindVertexArray(S3.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
   // shadows: the bodies flattened onto the roof along the light, each spot darkened once
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-  gl.useProgram(limb.p); gl.uniform1i(limb.uMode, 2); drawLimbs(S3.live, bodies); for (const f of real) drawNagi3D(f, alpha, 2, use); gl.disable(gl.STENCIL_TEST);
+  for (const f of game.fighters) drawFighter3D(f, alpha, 2, use); gl.disable(gl.STENCIL_TEST);
   trailN = 0; game.fighters.forEach(addTrail);
   if (trailN) { gl.useProgram(S3.trail.p); gl.uniformMatrix4fv(S3.trail.uVP, false, cam3.vp); gl.bindVertexArray(S3.tvao); gl.bindBuffer(gl.ARRAY_BUFFER, S3.tb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailData, 0, trailN * 7); gl.drawArrays(gl.TRIANGLES, 0, trailN); }
   gl.depthMask(true); gl.disable(gl.BLEND);
