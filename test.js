@@ -37,6 +37,7 @@ for(const id of ALL){
   fresh(0,p);pads[0].press('left');T(250);ok(id+' stops at wall',A().x===50);
   const jump=d=>{fresh(0,p);tap(0,'up');let m=0,n=0,done=0;do{T();n++;m=Math.min(m,A().y);if(d&&!done&&A().vy>0){tap(0,'up');done=1}}while(!A().grounded&&n<200);return[Math.round(-m),n]};
   const j=jump(0),dj=jump(1);ok(id+' double jump higher',dj[0]>j[0]+80,{jump:j,double:dj});
+  if(axis){fresh(0,p);tap(0,'up');do T();while(!A().grounded);const h=[];for(let i=0;i<14;i++){const q=A().anim.pose;h.push(Math.round(q.f1y+q.f2y));T()}ok(id+' feet come down once on landing and stay down',h.every((v,i)=>!i||v<=h[i-1]+2)&&h[13]<5,h)}
   fresh(0,p);tap(0,'up');T(5);tap(0,'up');T(3);tap(0,'up');T(3);ok(id+' no triple jump',A().airJumps===0);
   fresh(0,p);x=A().x;pads[0].press('left');tap(0,'dash');T(8);ok(id+' dashes in held direction',A().x<x&&A().state==='dash',Math.round(A().x-x));
   fresh(0,p);tap(0,'up');T(12);tap(0,'dash');T(2);ok(id+' air dash matches config',(A().state==='dash')===!!c.airDashes);

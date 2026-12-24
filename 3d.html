@@ -1165,20 +1165,27 @@ AIR.corvin = { hx: 0, hy: 80, tr: 0.22, f1x: 22, f1y: 36, f2x: -24, f2y: 10 };
 POSES.corvin = borrow('nagi', {
   gather: { h1x: 14, h1y: -44, h2x: 22, h2y: -40, wa: -0.9, wb: -2.2, tr: 0.42 }, strain: { h1x: 28, h1y: -34, h2x: -24, h2y: -36, wa: -0.8, wb: -2.3 }, unleash: { h1x: 46, h1y: 2, h2x: -44, h2y: -4, wa: 0.7, wb: 2.5 },
   rise: { ...AIR.corvin, f1y: 44, f2y: -2, h1x: 26, h1y: -34, h2x: -34, h2y: -24, wa: -0.5, wb: 3.5, hd: -0.2 }, fall: { ...AIR.corvin, f1x: 18, f1y: 16, f2x: -28, f2y: 28, h1x: 42, h1y: 0, h2x: -40, h2y: 2, wa: 0.45, wb: 2.6, tr: 0.1, hd: 0.15 },
-  dash: { tr: 1, hd: -0.6, h1x: -40, h1y: -14, h2x: -30, h2y: -26, wa: 3.0, wb: 3.3 }, back: { h1x: 34, h1y: -20, h2x: 8, h2y: -40, wa: 0.7, wb: 0.3 }, land: { hy: 48, tr: 0.6, h1x: 30, h1y: -40, h2x: -32, h2y: -18, wa: -0.3, wb: 2.8 },
+  dash: { tr: 1, hd: -0.6, f1x: 54, f1y: 10, f2x: -66, f2y: 22, h1x: -40, h1y: -14, h2x: -30, h2y: -26, wa: 3.0, wb: 3.3 }, back: { h1x: 34, h1y: -20, h2x: 8, h2y: -40, wa: 0.7, wb: 0.3 }, land: { hy: 48, tr: 0.6, h1x: 30, h1y: -40, h2x: -32, h2y: -18, wa: -0.3, wb: 2.8 },
   block: { h1x: 27, h1y: -20, h2x: 31, h2y: -8, wa: 1.95, wb: 1.1, tr: 0.12 }, hit0: { h1x: 32, h1y: -10, h2x: -20, h2y: -34, wa: 1.0, wb: 2.4 }, hit1: { h1x: 12, h1y: -48, h2x: 20, h2y: -44, wa: -1.0, wb: -0.4 }, fly: { wa: 1.6, wb: 0.6 }, down: { wa: 1.45, wb: 1.8, hy: 15 }, kneel: { hy: 42, h1x: 36, h1y: -36, h2x: -14, h2y: -48, wa: 0.5, wb: 2.5 },
-  run: { hx: 6, hy: 64, tr: 0.78, hd: -0.5, h1x: -36, h1y: -22, h2x: -24, h2y: -32, wa: 2.95, wb: 3.25, swing: 6 }, flourish: { tr: 0.1, h1x: 40, h1y: 14, h2x: 26, h2y: -26, wa: 2.4, wb: 0.6 }, win: { tr: -0.04, h1x: 24, h1y: -44, h2x: -22, h2y: -46, wa: -1.35, wb: -1.8 }, portrait: { tr: 0.34, h1x: 44, h1y: -8, h2x: 30, h2y: -30, wa: 1.5, wb: 0.35 },
+  run: { hx: 6, hy: 64, tr: 0.78, hd: -0.5, h1x: -36, h1y: -22, h2x: -24, h2y: -32, wa: 2.95, wb: 3.25, swing: 13 }, flourish: { tr: 0.1, h1x: 40, h1y: 14, h2x: 26, h2y: -26, wa: 2.4, wb: 0.6 }, win: { tr: -0.04, h1x: 24, h1y: -44, h2x: -22, h2y: -46, wa: -1.35, wb: -1.8 }, portrait: { tr: 0.34, h1x: 44, h1y: -8, h2x: 30, h2y: -30, wa: 1.5, wb: 0.35 },
 });
+POSES.corvin.air = [
+  { ...AIR.corvin, hy: 84, tr: 0.36, hd: -0.28, f1x: 13, f1y: 8, f2x: -28, f2y: -8, h1x: 8, h1y: -46, h2x: -30, h2y: -36, wa: -1.05, wb: 3.75 },
+  { ...AIR.corvin, hy: 82, tr: 0.24, hd: -0.2, f1x: 27, f1y: 46, f2x: -25, f2y: 1, h1x: 28, h1y: -32, h2x: -34, h2y: -24, wa: -0.5, wb: 3.5 },
+  { ...AIR.corvin, hy: 76, tr: 0.32, hd: -0.05, f1x: 19, f1y: 40, f2x: -20, f2y: 33, h1x: 38, h1y: -16, h2x: -38, h2y: -12, wa: 0.05, wb: 3.05 },
+  { ...AIR.corvin, hy: 80, tr: 0.12, hd: 0.12, f1x: 33, f1y: 22, f2x: -13, f2y: 23, h1x: 42, h1y: 0, h2x: -36, h2y: 4, wa: 0.45, wb: 2.6 },
+  { ...AIR.corvin, hy: 85, tr: 0.18, hd: 0.12, f1x: 21, f1y: 1, f2x: -24, f2y: -3, h1x: 38, h1y: 12, h2x: -34, h2y: 18, wa: 0.7, wb: 2.35 },
+];
 MOVES.corvin = {
-  light:    [ { hx: -4, h1x: -26, h1y: -18, h2x: 26, h2y: -30, wa: 2.6, wb: 0.6 }, { hx: 14, hy: 66, tr: 0.42, f1x: 46, h1x: 54, h1y: -12, h2x: -20, h2y: -34, wa: -0.1, wb: 2.9 }, { hx: 14, hy: 66, tr: 0.48, f1x: 46, h1x: 38, h1y: -38, h2x: -24, h2y: -28, wa: -1.1, wb: 2.9 } ],
+  light:    [ { hx: -10, tr: 0.12, f1x: 28, h1x: -26, h1y: -18, h2x: 26, h2y: -30, wa: 2.6, wb: 0.6 }, { hx: 16, hy: 66, tr: 0.48, f1x: 50, f2y: 4, h1x: 54, h1y: -12, h2x: -20, h2y: -34, wa: -0.1, wb: 2.9 }, { hx: 14, hy: 66, tr: 0.48, f1x: 46, h1x: 38, h1y: -38, h2x: -24, h2y: -28, wa: -1.1, wb: 2.9 } ],
   light2:   [ { hx: 6, hy: 64, tr: 0.36, f1x: 44, h1x: 20, h1y: -40, h2x: -22, h2y: 0, wa: -0.6, wb: 2.5 }, { hx: 20, hy: 64, tr: 0.5, f1x: 54, f2x: -40, h1x: -22, h1y: -36, h2x: 54, h2y: -14, wa: 3.2, wb: -0.05 }, { hx: 20, hy: 64, tr: 0.52, f1x: 54, f2x: -40, h1x: -26, h1y: -30, h2x: 36, h2y: -42, wa: 3.1, wb: -1.0 } ],
   light3:   [ { hx: -10, hy: 58, tr: 0.1, f1x: 30, h1x: -24, h1y: 26, h2x: -20, h2y: 16, wa: 2.5, wb: 2.3 }, { hx: 28, hy: 54, tr: 0.7, f1x: 68, f2x: -54, h1x: 50, h1y: -22, h2x: 46, h2y: -10, wa: -0.35, wb: 0.4 }, { hx: 28, hy: 50, tr: 0.82, f1x: 68, f2x: -54, h1x: -2, h1y: -50, h2x: -26, h2y: -24, wa: -2.3, wb: 2.9 } ],
   launcher: [ { hx: 0, hy: 44, tr: 0.75, hd: -0.4, f1x: 36, f2x: -36, h1x: -8, h1y: -50, h2x: -16, h2y: -44, wa: -2.5, wb: -2.7 }, { hx: 14, hy: 82, tr: 0.02, hd: -0.3, f1x: 30, f2x: -20, f2y: 8, h1x: 44, h1y: 22, h2x: 34, h2y: 34, wa: 1.0, wb: 1.3 }, { hx: 14, hy: 86, tr: -0.2, hd: -0.35, f1x: 26, f2x: -18, f2y: 10, h1x: 16, h1y: 50, h2x: -4, h2y: 52, wa: 1.9, wb: 2.2 } ],
   heavy:    [ { hx: -10, hy: 58, tr: 0.3, f1x: 28, h1x: -34, h1y: -10, h2x: -26, h2y: -26, wa: 2.9, wb: 3.0 }, { hx: 24, hy: 56, tr: 0.5, f1x: 60, f2x: -46, h1x: 54, h1y: -10, h2x: 44, h2y: -28, wa: 0.05, wb: -0.1 }, { hx: 24, hy: 54, tr: 0.55, f1x: 60, f2x: -46, h1x: 40, h1y: -24, h2x: -36, h2y: -20, wa: -0.6, wb: 3.1 } ],
-  airLight: [ { ...AIR.corvin, tr: 0, h1x: -18, h1y: 12, h2x: 26, h2y: -26, wa: 2.4, wb: 0.4 }, { ...AIR.corvin, tr: 0.45, h1x: 52, h1y: -22, h2x: -26, h2y: -20, wa: -0.25, wb: 2.9 }, { ...AIR.corvin, tr: 0.5, h1x: 28, h1y: -46, h2x: -28, h2y: -14, wa: -1.4, wb: 2.9 } ],
-  airLight2:[ { ...AIR.corvin, tr: 0.3, h1x: 14, h1y: -44, h2x: -26, h2y: -14, wa: -0.8, wb: 2.9 }, { ...AIR.corvin, tr: 0.4, f1y: 22, f2y: 26, h1x: -28, h1y: -24, h2x: 54, h2y: -12, wa: 3.0, wb: 0.1 }, { ...AIR.corvin, tr: 0.2, f1y: 16, f2y: 30, h1x: -30, h1y: -18, h2x: 28, h2y: 36, wa: 3.0, wb: 1.5 } ],
-  airHeavy: [ { ...AIR.corvin, tr: -0.3, f1y: 46, h1x: -14, h1y: 44, h2x: -20, h2y: 36, wa: 2.5, wb: 2.4 }, { ...AIR.corvin, tr: 0.65, f1x: 10, f1y: 32, f2x: -32, f2y: 36, h1x: 42, h1y: -32, h2x: 36, h2y: -24, wa: -0.75, wb: -0.4 }, { ...AIR.corvin, tr: 0.85, f1x: 4, f1y: 32, f2x: -38, f2y: 42, h1x: 8, h1y: -52, h2x: -6, h2y: -50, wa: -2.0, wb: -2.2 } ],
-  rushA:    { hx: 22, hy: 56, tr: 0.62, hd: -0.35, f1x: 60, f2x: -52, h1x: 54, h1y: -20, h2x: -26, h2y: -20, wa: -0.3, wb: 2.7 }, rushB: { hx: 22, hy: 60, tr: 0.45, hd: -0.2, f1x: 48, f1y: 6, f2x: -40, h1x: -28, h1y: -16, h2x: 52, h2y: 6, wa: 2.7, wb: 0.4 },
+  airLight: [ { ...AIR.corvin, tr: 0, f1x: 15, f1y: 40, f2x: -17, f2y: 25, h1x: -18, h1y: 12, h2x: 26, h2y: -26, wa: 2.4, wb: 0.4 }, { ...AIR.corvin, tr: 0.45, f1x: 38, f1y: 27, f2x: -38, f2y: 20, h1x: 52, h1y: -22, h2x: -26, h2y: -20, wa: -0.25, wb: 2.9 }, { ...AIR.corvin, tr: 0.5, f1x: 25, f1y: 18, f2x: -42, f2y: 34, h1x: 28, h1y: -46, h2x: -28, h2y: -14, wa: -1.4, wb: 2.9 } ],
+  airLight2: [ { ...AIR.corvin, tr: 0.3, f1x: 28, f1y: 24, f2x: -31, f2y: 30, h1x: 14, h1y: -44, h2x: -26, h2y: -14, wa: -0.8, wb: 2.9 }, { ...AIR.corvin, tr: 0.4, f1x: -6, f1y: 12, f2x: 18, f2y: 40, h1x: -28, h1y: -24, h2x: 54, h2y: -12, wa: 3.0, wb: 0.1 }, { ...AIR.corvin, tr: 0.2, f1x: 6, f1y: 8, f2x: -4, f2y: 34, h1x: -30, h1y: -18, h2x: 28, h2y: 36, wa: 3.0, wb: 1.5 } ],
+  airHeavy: [ { ...AIR.corvin, hy: 82, tr: -0.32, f1x: 6, f1y: 30, f2x: -35, f2y: 35, h1x: -14, h1y: 44, h2x: -20, h2y: 36, wa: 2.5, wb: 2.4 }, { ...AIR.corvin, hy: 78, tr: 0.68, f1x: 38, f1y: 35, f2x: 4, f2y: 27, h1x: 42, h1y: -32, h2x: 36, h2y: -24, wa: -0.75, wb: -0.4 }, { ...AIR.corvin, tr: 0.85, f1x: 13, f1y: 30, f2x: -32, f2y: 40, h1x: 8, h1y: -52, h2x: -6, h2y: -50, wa: -2.0, wb: -2.2 } ],
+  rushA:    { hx: 24, hy: 55, tr: 0.64, hd: -0.35, f1x: 62, f2x: -54, f2y: 8, h1x: 54, h1y: -20, h2x: -26, h2y: -20, wa: -0.3, wb: 2.7 }, rushB: { hx: 18, hy: 61, tr: 0.4, hd: -0.2, f1x: 38, f1y: 11, f2x: -38, h1x: -28, h1y: -16, h2x: 52, h2y: 6, wa: 2.7, wb: 0.4 },
 };
 
 /* ---------- Anvil: both hands on the hammer ---------- */
@@ -1193,18 +1200,34 @@ POSES.anvil = borrow('brann', {
   rise: { ...AIR.anvil, f1y: 40, f2y: 0, ...hammer({ h1x: 34, h1y: 8, wa: 1.9 }), hd: -0.2 }, fall: { ...AIR.anvil, f1y: 14, f2y: 22, ...hammer({ h1x: 48, h1y: -12, wa: 0.8 }), tr: 0.1, hd: 0.2 },
   dash: { hy: 64, tr: 0.95, hd: -0.65, ...hammer({ h1x: 26, h1y: -54, wa: 2.75 }) }, back: hammer({ h1x: 44, h1y: -26, wa: 1.2 }), land: hammer({ hy: 58, h1x: 42, h1y: -56, wa: 0.1 }), block: hammer({ hx: -10, hy: 74, tr: 0.12, hd: 0.2, h1x: 42, h1y: -16, wa: 1.75 }),
   hit0: hammer({ h1x: 40, h1y: -26, wa: 1.5 }), hit1: hammer({ h1x: 38, h1y: -52, wa: 0.4 }), fly: hammer({ h1x: 46, h1y: 0, wa: 1.8 }), down: { hy: 24, ...hammer({ h1x: 30, h1y: 4, wa: 1.55 }) }, kneel: hammer({ h1x: 44, h1y: -46, wa: 0.9 }),
-  run: { hx: 4, hy: 76, tr: 0.45, hd: -0.3, ...hammer({ h1x: 38, h1y: -44, wa: 0.95 }), swing: 0 }, flourish: hammer({ hy: 78, tr: 0.2, h1x: 44, h1y: -8, wa: 1.7 }), win: { hy: 84, tr: -0.1, hd: -0.2, h1x: 40, h1y: 22, h2x: -40, h2y: -52, wa: 2.35 }, portrait: hammer({ tr: 0.2, h1x: 46, h1y: -20, wa: 1.45 }),
+  run: { hx: 4, hy: 76, tr: 0.45, hd: -0.3, ...hammer({ h1x: 38, h1y: -44, wa: 0.95 }), heave: 8, swing: 0 }, flourish: hammer({ hy: 78, tr: 0.2, h1x: 44, h1y: -8, wa: 1.7 }), win: { hy: 84, tr: -0.1, hd: -0.2, h1x: 40, h1y: 22, h2x: -40, h2y: -52, wa: 2.35 }, portrait: hammer({ tr: 0.2, h1x: 46, h1y: -20, wa: 1.45 }),
 });
+POSES.anvil.air = [
+  hammer({ ...AIR.anvil, hy: 91, tr: 0.32, hd: -0.25, f1x: 18, f1y: 4, f2x: -30, f2y: -7, h1x: 42, h1y: -34, wa: 1.25 }),
+  hammer({ ...AIR.anvil, hy: 88, tr: 0.18, hd: -0.2, f1x: 35, f1y: 40, f2x: -28, f2y: 1, h1x: 35, h1y: 4, wa: 1.85 }),
+  hammer({ ...AIR.anvil, hy: 83, tr: 0.26, hd: -0.05, f1x: 31, f1y: 35, f2x: -25, f2y: 25, h1x: 39, h1y: 4, wa: 1.7 }),
+  hammer({ ...AIR.anvil, hy: 86, tr: 0.12, hd: 0.15, f1x: 40, f1y: 19, f2x: -20, f2y: 21, h1x: 47, h1y: -10, wa: 0.95 }),
+  hammer({ ...AIR.anvil, hy: 90, tr: 0.22, hd: 0.12, f1x: 30, f1y: 1, f2x: -32, f2y: -2, h1x: 48, h1y: -22, wa: 0.75 }),
+];
 MOVES.anvil = {
   light:    [ hammer({ hx: -8, tr: 0.02, h1x: 28, h1y: -30, wa: 0.5 }), hammer({ hx: 14, hy: 78, tr: 0.3, f1x: 50, h1x: 60, h1y: -22, wa: 0.02 }), hammer({ hx: 12, hy: 78, tr: 0.32, f1x: 50, h1x: 50, h1y: -34, wa: -0.2 }) ],
   light2:   [ hammer({ hx: -2, hy: 74, tr: 0.36, f1x: 46, h1x: 20, h1y: -56, wa: -0.9 }), hammer({ hx: 20, hy: 78, tr: 0.2, f1x: 56, f2x: -44, h1x: 56, h1y: -16, wa: 0.35 }), hammer({ hx: 20, hy: 82, tr: 0.02, f1x: 56, f2x: -44, h1x: 38, h1y: 14, wa: 1.6 }) ],
   light3:   [ hammer({ hx: -18, hy: 80, tr: -0.3, f1x: 40, f1y: 16, h1x: 6, h1y: 40, wa: 2.5 }), hammer({ hx: 32, hy: 62, tr: 0.72, f1x: 74, f2x: -54, h1x: 56, h1y: -34, wa: -0.4 }), hammer({ hx: 32, hy: 58, tr: 0.84, f1x: 74, f2x: -54, h1x: 46, h1y: -52, wa: -0.6 }) ],
   launcher: [ hammer({ hx: -4, hy: 56, tr: 0.62, hd: -0.4, f1x: 44, f2x: -42, h1x: 6, h1y: -60, wa: -1.9 }), hammer({ hx: 18, hy: 88, tr: -0.02, hd: -0.35, f1x: 42, f2x: -28, f2y: 8, h1x: 54, h1y: 8, wa: 0.8 }), hammer({ hx: 16, hy: 92, tr: -0.22, hd: -0.45, f1x: 38, f2x: -26, f2y: 10, h1x: 18, h1y: 48, wa: 2.0 }) ],
   heavy:    [ hammer({ hx: -22, hy: 82, tr: -0.42, hd: 0.1, f1x: 34, f1y: 28, h1x: -4, h1y: 46, wa: 2.75 }), hammer({ hx: 28, hy: 58, tr: 0.86, hd: -0.45, f1x: 72, f2x: -52, h1x: 58, h1y: -38, wa: -0.62 }), hammer({ hx: 28, hy: 54, tr: 0.94, hd: -0.5, f1x: 72, f2x: -52, h1x: 50, h1y: -52, wa: -0.7 }) ],
-  airLight: [ hammer({ ...AIR.anvil, tr: -0.05, h1x: 16, h1y: 6, wa: 1.9 }), hammer({ ...AIR.anvil, tr: 0.4, h1x: 56, h1y: -26, wa: -0.2 }), hammer({ ...AIR.anvil, tr: 0.48, h1x: 40, h1y: -50, wa: -0.8 }) ],
-  airLight2:[ hammer({ ...AIR.anvil, tr: 0.36, h1x: 20, h1y: -54, wa: -1.2 }), hammer({ ...AIR.anvil, tr: 0.2, f1y: 20, f2y: 24, h1x: 58, h1y: -14, wa: 0.3 }), hammer({ ...AIR.anvil, tr: 0, f1y: 18, f2y: 28, h1x: 34, h1y: 26, wa: 1.7 }) ],
-  airHeavy: [ hammer({ ...AIR.anvil, tr: -0.4, f1y: 46, f2y: 20, h1x: 0, h1y: 46, wa: 2.7 }), hammer({ ...AIR.anvil, tr: 0.7, f1x: 14, f1y: 34, f2x: -34, f2y: 36, h1x: 50, h1y: -40, wa: -0.7 }), hammer({ ...AIR.anvil, tr: 0.86, f1x: 8, f1y: 36, f2x: -40, f2y: 42, h1x: 26, h1y: -62, wa: -1.6 }) ],
+  airLight: [ hammer({ ...AIR.anvil, tr: -0.05, f1x: 26, f1y: 37, f2x: -24, f2y: 19, h1x: 16, h1y: 6, wa: 1.9 }), hammer({ ...AIR.anvil, tr: 0.42, f1x: 44, f1y: 27, f2x: -38, f2y: 14, h1x: 56, h1y: -26, wa: -0.2 }), hammer({ ...AIR.anvil, tr: 0.5, f1x: 32, f1y: 18, f2x: -42, f2y: 27, h1x: 40, h1y: -50, wa: -0.8 }) ],
+  airLight2: [ hammer({ ...AIR.anvil, tr: 0.36, f1x: 37, f1y: 22, f2x: -36, f2y: 26, h1x: 20, h1y: -54, wa: -1.2 }), hammer({ ...AIR.anvil, tr: 0.18, f1x: 12, f1y: 9, f2x: -2, f2y: 36, h1x: 58, h1y: -14, wa: 0.3 }), hammer({ ...AIR.anvil, tr: 0, f1x: 24, f1y: 12, f2x: -16, f2y: 31, h1x: 34, h1y: 26, wa: 1.7 }) ],
+  airHeavy: [ hammer({ ...AIR.anvil, hy: 88, tr: -0.42, f1x: 13, f1y: 27, f2x: -40, f2y: 33, h1x: 0, h1y: 46, wa: 2.7 }), hammer({ ...AIR.anvil, hy: 84, tr: 0.72, f1x: 44, f1y: 36, f2x: -2, f2y: 25, h1x: 50, h1y: -40, wa: -0.7 }), hammer({ ...AIR.anvil, tr: 0.86, f1x: 17, f1y: 31, f2x: -37, f2y: 40, h1x: 26, h1y: -62, wa: -1.6 }) ],
   special:  [ hammer({ hx: -4, hy: 84, tr: -0.44, hd: 0.2, f1x: 26, f1y: 40, f2x: -30, f2y: 22, h1x: 0, h1y: 46, wa: 2.8 }), hammer({ hx: 22, hy: 52, tr: 0.95, hd: -0.6, f1x: 66, f2x: -56, h1x: 54, h1y: -46, wa: -0.68 }), hammer({ hx: 22, hy: 50, tr: 0.98, hd: -0.65, f1x: 66, f2x: -56, h1x: 50, h1y: -54, wa: -0.72 }) ],
+  path: { special: [                              // crouch, push off, stretch, drive the knee up, arch, fold, reach for the floor
+    [8,  hammer({ hx: -6, hy: 60, tr: 0.55, hd: -0.35, f1x: 44, f2x: -42, h1x: 26, h1y: -56, wa: -0.7 })],
+    [15, hammer({ hx: 4, hy: 88, tr: 0.2, hd: -0.3, f1x: 32, f2x: -44, f2y: 3, h1x: 46, h1y: -18, wa: 0.8 })],
+    [20, hammer({ hx: 2, hy: 93, tr: 0.02, hd: -0.35, f1x: 17, f1y: -4, f2x: -34, f2y: -9, h1x: 38, h1y: 14, wa: 1.75 })],
+    [29, hammer({ hx: 0, hy: 87, tr: -0.2, hd: -0.05, f1x: 37, f1y: 46, f2x: -28, f2y: 2, h1x: 16, h1y: 40, wa: 2.4 })],
+    [39, hammer({ hx: -2, hy: 84, tr: -0.46, hd: 0.2, f1x: 15, f1y: 32, f2x: -40, f2y: 40, h1x: -2, h1y: 48, wa: 2.9 })],
+    [50, hammer({ hx: 2, hy: 82, tr: -0.12, hd: 0.1, f1x: 45, f1y: 41, f2x: 2, f2y: 30, h1x: 12, h1y: 48, wa: 2.4 })],
+    [57, hammer({ hx: 10, hy: 76, tr: 0.4, hd: -0.2, f1x: 58, f1y: 9, f2x: -36, f2y: 8, h1x: 42, h1y: 14, wa: 1.15 })],
+  ] },
 };
 
 /* ---------- Dax: guard up, on the balls of the feet ---------- */
@@ -1220,16 +1243,23 @@ POSES.dax = borrow('nagi', {
   block: { hx: -8, hy: 66, tr: 0.2, hd: 0.2, h1x: 22, h1y: 12, h2x: 26, h2y: 4 }, hit0: { h1x: 28, h1y: -8, h2x: -14, h2y: -30 }, hit1: { h1x: 12, h1y: -42, h2x: 20, h2y: -38 }, down: { hy: 15 }, kneel: { hy: 42, tr: 0.6, h1x: 24, h1y: -44, h2x: 6, h2y: -46 },
   run: { hx: 6, hy: 68, tr: 0.55, hd: -0.35, h1x: 14, h1y: -30, h2x: 26, h2y: -22, swing: 22 }, flourish: { hy: 72, tr: 0.24, h1x: 30, h1y: -8, h2x: 26, h2y: -14 }, win: { hx: 0, hy: 80, tr: -0.1, hd: -0.25, f1x: 15, f2x: -15, h1x: 6, h1y: 54, h2x: 12, h2y: -40 }, portrait: { tr: 0.26, h1x: 26, h1y: -4, h2x: 40, h2y: -2 },
 });
+POSES.dax.air = [
+  { ...AIR.dax, hy: 84, tr: 0.34, hd: -0.25, f1x: 11, f1y: 7, f2x: -27, f2y: -8, h1x: 8, h1y: -34, h2x: 24, h2y: -28 },
+  { ...AIR.dax, hy: 82, tr: 0.2, hd: -0.15, f1x: 26, f1y: 48, f2x: -23, f2y: 0, h1x: 18, h1y: -14, h2x: 32, h2y: -4 },
+  { ...AIR.dax, hy: 75, tr: 0.3, hd: -0.05, f1x: 23, f1y: 40, f2x: -15, f2y: 36, h1x: 22, h1y: -4, h2x: 32, h2y: 2 },
+  { ...AIR.dax, hy: 80, tr: 0.12, hd: 0.12, f1x: 35, f1y: 21, f2x: -17, f2y: 25, h1x: 32, h1y: 4, h2x: 4, h2y: -14 },
+  { ...AIR.dax, hy: 85, tr: 0.18, hd: 0.12, f1x: 21, f1y: 1, f2x: -23, f2y: -3, h1x: 33, h1y: 10, h2x: -14, h2y: -8 },
+];
 MOVES.dax = {
-  light:    [ { hx: 0, h1x: 20, h1y: -4, h2x: 14, h2y: -10 }, { hx: 12, hy: 71, tr: 0.32, f1x: 42, h1x: 16, h1y: -6, h2x: 55, h2y: -2 }, { hx: 11, hy: 71, tr: 0.3, f1x: 42, h1x: 18, h1y: -6, h2x: 42, h2y: -8 } ],
-  light2:   [ { hx: 6, hy: 70, tr: 0.16, f1x: 42, h1x: -2, h1y: -14, h2x: 32, h2y: -6 }, { hx: 22, hy: 68, tr: 0.48, f1x: 50, f2x: -40, h1x: 55, h1y: -4, h2x: 12, h2y: -12 }, { hx: 21, hy: 68, tr: 0.5, f1x: 50, f2x: -40, h1x: 40, h1y: -14, h2x: 16, h2y: -10 } ],
+  light:    [ { hx: -8, hy: 71, tr: 0.02, f1x: 26, h1x: 26, h1y: -4, h2x: 4, h2y: -12 }, { hx: 15, hy: 69, tr: 0.44, hd: -0.2, f1x: 48, f2y: 7, h1x: 16, h1y: -6, h2x: 55, h2y: -2 }, { hx: 13, hy: 70, tr: 0.36, hd: -0.15, f1x: 48, f2y: 6, h1x: 14, h1y: -8, h2x: 42, h2y: -10 } ],
+  light2:   [ { hx: 2, hy: 69, tr: 0.06, f1x: 42, h1x: -2, h1y: -14, h2x: 32, h2y: -6 }, { hx: 22, hy: 68, tr: 0.48, f1x: 50, f2x: -40, h1x: 55, h1y: -4, h2x: 12, h2y: -12 }, { hx: 21, hy: 68, tr: 0.5, f1x: 50, f2x: -40, h1x: 40, h1y: -14, h2x: 16, h2y: -10 } ],
   light3:   [ { hx: -10, hy: 62, tr: -0.12, f1x: 26, h1x: -30, h1y: -16, h2x: 34, h2y: -6 }, { hx: 30, hy: 58, tr: 0.66, hd: -0.35, f1x: 66, f2x: -54, h1x: 55, h1y: -6, h2x: -18, h2y: -26 }, { hx: 30, hy: 56, tr: 0.74, hd: -0.4, f1x: 66, f2x: -54, h1x: 52, h1y: -14, h2x: -26, h2y: -20 } ],
   launcher: [ { hx: 2, hy: 48, tr: 0.62, hd: -0.35, f1x: 36, f2x: -32, h1x: 6, h1y: -50, h2x: 28, h2y: -12 }, { hx: 14, hy: 82, tr: 0.04, hd: -0.3, f1x: 28, f2x: -18, f2y: 8, h1x: 34, h1y: 40, h2x: -8, h2y: -34 }, { hx: 14, hy: 88, tr: -0.16, hd: -0.4, f1x: 24, f2x: -14, f2y: 12, h1x: 16, h1y: 53, h2x: -16, h2y: -34 } ],
   heavy:    [ { hx: -14, hy: 60, tr: 0.02, hd: -0.05, f1x: 24, h1x: -38, h1y: -20, h2x: 36, h2y: -10 }, { hx: 28, hy: 60, tr: 0.56, hd: -0.35, f1x: 62, f2x: -52, h1x: 55, h1y: -10, h2x: -30, h2y: -18 }, { hx: 28, hy: 58, tr: 0.62, hd: -0.4, f1x: 62, f2x: -52, h1x: 53, h1y: -12, h2x: -34, h2y: -14 } ],
-  airLight: [ { ...AIR.dax, tr: 0.1, h1x: 18, h1y: -10, h2x: 6, h2y: -14 }, { ...AIR.dax, tr: 0.4, h1x: 10, h1y: -16, h2x: 54, h2y: -14 }, { ...AIR.dax, tr: 0.4, h1x: 14, h1y: -14, h2x: 40, h2y: -20 } ],
-  airLight2:[ { ...AIR.dax, tr: 0.1, h1x: -14, h1y: -20, h2x: 28, h2y: -12 }, { ...AIR.dax, tr: 0.5, f1y: 24, f2y: 24, h1x: 54, h1y: -16, h2x: -10, h2y: -24 }, { ...AIR.dax, tr: 0.5, f1y: 20, f2y: 28, h1x: 42, h1y: -24, h2x: -12, h2y: -22 } ],
-  airHeavy: [ { ...AIR.dax, tr: -0.28, f1y: 48, h1x: -10, h1y: 44, h2x: 6, h2y: 40 }, { ...AIR.dax, tr: 0.68, f1x: 8, f1y: 32, f2x: -32, f2y: 38, h1x: 42, h1y: -34, h2x: 34, h2y: -38 }, { ...AIR.dax, tr: 0.84, f1x: 2, f1y: 32, f2x: -38, f2y: 42, h1x: 16, h1y: -52, h2x: 6, h2y: -52 } ],
-  rushA:    { hx: 20, hy: 62, tr: 0.5, hd: -0.35, f1x: 54, f2x: -48, h1x: 55, h1y: 2, h2x: 10, h2y: -12 }, rushB: { hx: 22, hy: 63, tr: 0.42, hd: -0.3, f1x: 52, f1y: 5, f2x: -44, h1x: 8, h1y: -14, h2x: 55, h2y: -12 }, rushEnd: 'launcher',
+  airLight: [ { ...AIR.dax, tr: 0.02, f1x: 20, f1y: 40, f2x: -15, f2y: 24, h1x: 26, h1y: -8, h2x: 0, h2y: -14 }, { ...AIR.dax, tr: 0.44, f1x: 40, f1y: 31, f2x: -37, f2y: 17, h1x: 6, h1y: -16, h2x: 54, h2y: -14 }, { ...AIR.dax, tr: 0.42, f1x: 28, f1y: 21, f2x: -38, f2y: 31, h1x: 12, h1y: -14, h2x: 40, h2y: -20 } ],
+  airLight2: [ { ...AIR.dax, tr: 0.08, f1x: 29, f1y: 25, f2x: -31, f2y: 31, h1x: -18, h1y: -20, h2x: 30, h2y: -12 }, { ...AIR.dax, tr: 0.5, f1x: -4, f1y: 12, f2x: 24, f2y: 42, h1x: 54, h1y: -16, h2x: -12, h2y: -24 }, { ...AIR.dax, tr: 0.48, f1x: 6, f1y: 9, f2x: 0, f2y: 35, h1x: 42, h1y: -24, h2x: -12, h2y: -22 } ],
+  airHeavy: [ { ...AIR.dax, hy: 82, tr: -0.34, f1x: 5, f1y: 30, f2x: -34, f2y: 36, h1x: -10, h1y: 44, h2x: 6, h2y: 40 }, { ...AIR.dax, hy: 77, tr: 0.7, f1x: 38, f1y: 36, f2x: 6, f2y: 28, h1x: 42, h1y: -34, h2x: 34, h2y: -38 }, { ...AIR.dax, tr: 0.84, f1x: 12, f1y: 30, f2x: -32, f2y: 41, h1x: 16, h1y: -52, h2x: 6, h2y: -52 } ],
+  rushA:    { hx: 25, hy: 60, tr: 0.58, hd: -0.4, f1x: 60, f2x: -52, f2y: 9, h1x: 55, h1y: 2, h2x: 10, h2y: -12 }, rushB: { hx: 17, hy: 66, tr: 0.34, hd: -0.25, f1x: 36, f1y: 12, f2x: -36, h1x: 8, h1y: -14, h2x: 55, h2y: -12 }, rushEnd: 'launcher',
 };
 /* <<< more poses */
 const POSE_KEYS = Object.keys(STANCE.nagi);
@@ -1238,9 +1268,23 @@ function mix(a, b, k) { const o = {}; for (const n of POSE_KEYS) o[n] = a[n] + (
 const easeOut = k => 1 - (1 - clamp(k, 0, 1)) ** 3;
 const easeBoth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
+/* A smooth curve through poses at given times: it passes each one at speed instead of stopping there. */
+function through(times, poses, t) {
+  let i = 0; while (i < times.length - 2 && t > times[i + 1]) i++;
+  const a = poses[i], b = poses[i + 1], p = poses[i - 1], q = poses[i + 2], d = times[i + 1] - times[i], k = clamp((t - times[i]) / d, 0, 1), k2 = k * k, k3 = k2 * k, o = {};
+  for (const n of POSE_KEYS) {
+    const go = b[n] - a[n], u = p ? (b[n] - p[n]) * d / (times[i + 1] - times[i - 1]) : go, v = q ? (q[n] - a[n]) * d / (times[i + 2] - times[i]) : go;
+    o[n] = a[n] + (k3 - 2 * k2 + k) * u + (3 * k2 - 2 * k3) * go + (k3 - k2) * v;
+  }
+  return o;
+}
+/* Through the air: push off, drive the knee up, tuck, open, reach for the floor. The speed up or down leads, so the legs never stand still. */
+const AIR_SPEEDS = [-15, -7.5, 0, 7.5, 14.5];
+const airPose = (id, vy) => through(AIR_SPEEDS, POSES[id].air.map(p => full(id, p)), clamp(vy, -15, 14.5));
+
 /* ---------- Animation: logic state -> pose ---------- */
 function attackPose(f, an) {
-  const m = f.move, id = f.id, t = f.t, rest = full(id, f.grounded ? {} : POSES[id].fall);
+  const m = f.move, id = f.id, t = f.t, rest = f.grounded ? full(id, {}) : POSES[id].air ? airPose(id, f.vy) : full(id, POSES[id].fall);
   const end = m.startup + m.active + m.recovery;
   if (f.moveName === 'special' && MOVES[id].rushA) {
     const M = MOVES[id], last = M.rushEnd || M.light3, A = full(id, M.rushA), B = full(id, M.rushB), wind = full(id, last[0]);
@@ -1253,7 +1297,8 @@ function attackPose(f, an) {
     if (k < m.active + 8) return mix(B, full(id, last[1]), easeOut((k - m.active + m.every + 1) / 3));
     return mix(full(id, last[2]), rest, easeBoth((k - m.active - 8) / (m.recovery - 8)));
   }
-  const [w, h, g] = MOVES[id][f.moveName].map(p => full(id, p));
+  const [w, h, g] = MOVES[id][f.moveName].map(p => full(id, p)), path = MOVES[id].path && MOVES[id].path[f.moveName];
+  if (path && t < m.startup) return through([0, ...path.map(q => q[0]), m.startup + 0.4], [an.from, ...path.map(q => full(id, q[1])), h], t);
   const tw = m.startup * 0.65, th = m.startup + 0.4, tf = m.startup + m.active + m.recovery * 0.2, hold = m.startup + m.active + m.recovery * 0.42;
   if (t < tw) return mix(an.from, w, easeOut((t + 1) / tw));
   if (t < th) return mix(w, h, ((t - tw) / (th - tw)) ** 1.4);
@@ -1265,18 +1310,24 @@ function attackPose(f, an) {
 function wantedPose(f, an) {
   const id = f.id, P = POSES[id], clock = game.frame, big = KIND[id].big;
   switch (f.state) {
-    case 'attack': return [attackPose(f, an), 1];
+    case 'attack': {
+      const p = attackPose(f, an);
+      if (P.air && !f.grounded && f.moveName !== 'special') { const legs = airPose(id, f.vy); for (const n of ['f1x', 'f1y', 'f2x', 'f2y']) p[n] = lerp(p[n], legs[n], 0.35 * Math.min(1, f.t / 5)); }
+      return [p, 1];
+    }
     case 'run': {
       const forward = f.vx * f.facing >= 0, r = big ? 36 : 38, lift = big ? 22 : 30, a = an.stride;
       const foot = q => [Math.cos(q) * r, Math.max(0, -Math.sin(q)) * lift];
       const [ax, ay] = foot(a), [bx, by] = foot(a + Math.PI), bob = Math.abs(Math.sin(a)) * 5, sw = Math.cos(a);
       const legs = { f1x: ax, f1y: ay, f2x: bx, f2y: by };
       if (!forward) return [full(id, { ...legs, hy: STANCE[id].hy - 3 + bob, tr: 0 }), 0.4];
+      if (P.run && P.run.heave) { const q = P.run, w = q.heave; return [onShaft(KIND[id].gear.shaft, full(id, { ...q, ...legs, hy: q.hy + bob, tr: q.tr + Math.sin(a * 2) * 0.05, h1x: q.h1x + sw * w, h1y: q.h1y + bob * 1.4 - 3, wa: q.wa + sw * 0.1 })), 0.4]; }
       if (P.run) { const q = P.run, w = q.swing; return [full(id, { ...q, ...legs, hy: q.hy + bob, h1x: q.h1x - sw * w, h2x: q.h2x + sw * w, h1y: q.h1y + Math.abs(sw) * w * 0.2, h2y: q.h2y + Math.abs(sw) * w * 0.2 }), 0.4]; }
       if (big) return [full(id, { ...legs, hx: 2, hy: 77 + bob, tr: 0.42, hd: -0.3, h1x: 34 - sw * 30, h1y: -34 + sw * 8, h2x: 20 + sw * 30, h2y: -36 - sw * 8 }), 0.4];
       return [full(id, { ...legs, hx: 4, hy: 68 + bob, tr: 0.5, hd: -0.32, h1x: -30, h1y: -26 + bob, h2x: 14 + sw * 16, h2y: -34, wa: -2.9 + sw * 0.06 }), 0.4];
     }
     case 'jump': {
+      if (P.air) return [airPose(id, f.vy), 0.45];
       const k = clamp((f.vy + 7) / 11, 0, 1);
       return [mix(full(id, P.rise), full(id, P.fall), easeBoth(k)), 0.35];
     }
@@ -1289,7 +1340,7 @@ function wantedPose(f, an) {
     case 'block': { const p = full(id, P.block); if (f.stun > 0) { p.hx -= 9; p.tr -= 0.12; } return [p, 0.5]; }
     case 'hit':
       if (f.grounded) return [full(id, f.comboHits % 2 ? P.hit0 : P.hit1), f.t < 3 ? 0.7 : 0.3];
-      { const p = full(id, P.fly); p.rot = clamp(0.75 + f.vy * 0.05, 0.1, 1.5); return [p, f.t < 3 ? 0.6 : 0.25]; }
+      { const p = full(id, P.fly); p.rot = clamp(0.75 + f.vy * 0.05, 0.1, 1.5); if (P.air) { const a = f.t * 0.24, x = Math.sin(a) * 8, y = Math.cos(a) * 7; p.f1x += x; p.f1y += y; p.f2x -= x; p.f2y -= y; p.h1y += x * 0.7; p.h2y -= y * 0.7; } return [p, f.t < 3 ? 0.6 : 0.25]; }
     case 'down': return [full(id, P.down), 0.38];
     case 'getup': {
       const k = f.t / CONFIG.rules.getupFrames, kneel = full(id, P.kneel);
@@ -1369,22 +1420,29 @@ const PLANTED = new Set(['f1x', 'f1y', 'f2x', 'f2y', 'rot']);
 function carry(an, want, rate, fresh, old) {
   const w = Math.min(0.95, rate * 1.6 + 0.04), out = {}; let off = an.off, vel = an.vel;
   if (!off || fresh || !an.free) { off = an.off = {}; vel = an.vel = {}; for (const n of POSE_KEYS) { off[n] = an.pose[n] - want[n]; vel[n] = clamp(an.pose[n] - old[n], -14, 14) * 0.8; } }
-  for (const n of POSE_KEYS) { vel[n] += -w * w * off[n] - 2 * (PLANTED.has(n) ? 1 : 0.68) * w * vel[n]; off[n] += vel[n]; out[n] = want[n] + off[n]; }
+  // the exact motion of the spring over one step: it settles at any stiffness, where adding up small steps would throw the feet into the air
+  const e1 = Math.exp(-w), e2 = Math.exp(-0.68 * w), wd = w * 0.7332, cs = Math.cos(wd), sn = Math.sin(wd);
+  for (const n of POSE_KEYS) {
+    const x = off[n], v = vel[n];
+    if (PLANTED.has(n)) { const c = v + w * x; off[n] = (x + c) * e1; vel[n] = (v - c * w) * e1; }
+    else { const c = (v + 0.68 * w * x) / wd; off[n] = e2 * (x * cs + c * sn); vel[n] = e2 * (v * cs - (0.68 * w * c + x * wd) * sn); }
+    out[n] = want[n] + off[n];
+  }
   if (out.f1y < 0) out.f1y = 0; if (out.f2y < 0) out.f2y = 0; return out;
 }
 /* What the body adds by itself, only for the eye: hips and shoulders that swing against each other and past their aim, a head
    that lags behind, breathing, a jolt when hit. Each value is a spring: [how far off, speed]. */
 const twistOf = s => clamp((s.ha1[0] - s.ha2[0]) * 0.0072, -0.5, 0.5);
 function enliven(f, an, fresh) {
-  const L = an.life || (an.life = { hip: [0, 0], chest: [0, 0], roll: [0, 0], nod: [0, 0], rise: [0, 0], was: {}, gap: 0, vx: 0 }), lying = f.state === 'down' || !f.grounded && f.state === 'hit', gap = lying ? 0 : twistOf(solve(f.id, an.pose)), run = f.state === 'run', sw = Math.cos(an.stride), tired = 1 + (1 - f.hp / f.cfg.health) * 0.8, breath = Math.sin(game.clock * 0.05 * tired);
-  for (const n of ['hip', 'chest', 'roll', 'nod', 'rise']) L.was[n] = L[n][0];
+  const L = an.life || (an.life = { hip: [0, 0], chest: [0, 0], roll: [0, 0], nod: [0, 0], rise: [0, 0], air: [0, 0], was: {}, gap: 0, vx: 0 }), lying = f.state === 'down' || !f.grounded && f.state === 'hit', gap = lying ? 0 : twistOf(solve(f.id, an.pose)), run = f.state === 'run', sw = Math.cos(an.stride), tired = 1 + (1 - f.hp / f.cfg.health) * 0.8, breath = Math.sin(game.clock * 0.05 * tired);
+  for (const n of ['hip', 'chest', 'roll', 'nod', 'rise', 'air']) L.was[n] = L[n][0];
   const spring = (n, aim, w, d) => { const s = L[n]; s[1] += (aim - s[0]) * w * w - 2 * d * w * s[1]; s[0] = clamp(s[0] + s[1], -1.1, 1.1); };
   L.chest[0] -= (gap - L.gap) * 0.55; L.chest[1] += (gap - L.gap) * 0.18; L.gap = gap;                       // the shoulders arrive a moment after the hands, then go past them
   const push = clamp((f.vx * f.facing - L.vx) * 0.012, -0.12, 0.12); L.vx = f.vx * f.facing; L.nod[1] -= push; L.roll[1] += push * 0.2;
   if (fresh && f.state === 'hit') { const p = 0.6 + Math.min(1, f.stun / 26), side = f.comboHits % 2 ? 1 : -1; L.chest[1] += side * 0.15 * p; L.hip[1] += side * 0.06 * p; L.nod[1] -= 0.17 * p; L.roll[1] += side * 0.08 * p; }
   if (fresh && f.state === 'land') L.nod[1] += 0.06;
   spring('hip', run ? sw * 0.26 : lying ? 0 : Math.sin(game.clock * 0.023) * 0.03, 0.42, 0.55); spring('chest', run ? -sw * 0.3 : 0, 0.5, 0.42); spring('roll', run ? Math.sin(an.stride) * 0.05 : lying ? 0 : Math.sin(game.clock * 0.031 + 1) * 0.012, 0.42, 0.45);
-  spring('nod', run ? Math.abs(sw) * 0.05 : 0, 0.4, 0.4); spring('rise', breath * (f.state === 'idle' ? 0.9 : 0.5) * tired, 0.6, 1);
+  spring('nod', run ? Math.abs(sw) * 0.05 : 0, 0.4, 0.4); spring('rise', breath * (f.state === 'idle' ? 0.9 : 0.5) * tired, 0.6, 1); spring('air', POSES[f.id].air && !f.grounded && !lying ? 1 : 0, 0.34, 1);      // off the floor the legs turn with the body
 }
 function animate(f) {
   let an = f.anim;
@@ -2625,8 +2683,8 @@ function bones3D(f, alpha) {
   const D = castOf(f).dims, [shX, shY, shZ] = D.shoulder, gear = KIND[f.id].gear || KIND[f.id], both = gear.both, an = f.anim, k = game.frozen ? 1 : alpha, s = solve(f.id, mix(an.prev, an.pose, k)), b = [], side = RT, p3 = (p, z = 0) => [p[0], -p[1], z];
   const step = f.state === 'step' ? Math.sin(clamp(f.t / f.cfg.step.move, 0, 1) * Math.PI) : 0, lean = step * 0.3 * f.stepDir * f.facing;
   const up = [Math.sin(s.ta), Math.cos(s.ta), 0], lying = f.state === 'down' || !f.grounded && f.state === 'hit';
-  const L = an.life, live = n => L ? lerp(L.was[n], L[n][0], k) : 0, gap = lying ? 0 : twistOf(s), rise = live('rise'), roll = lying ? 0 : live('roll'), tall = V.norm([up[0], up[1], roll]);
-  b[NB.hip] = twist(boneAt(p3(s.hip), V.norm(mix3(UP, up, clamp(Math.abs(s.rot), 0.35, 1))), side), gap * 0.3 + live('hip'));
+  const L = an.life, live = n => L ? lerp(L.was[n], L[n][0], k) : 0, gap = lying ? 0 : twistOf(s), air = live('air'), rise = live('rise'), roll = lying ? 0 : live('roll'), tall = V.norm([up[0], up[1], roll]);
+  b[NB.hip] = twist(boneAt(p3(s.hip), V.norm(mix3(UP, up, clamp(Math.abs(s.rot), 0.35, 1))), side), gap * (0.3 + 0.4 * air) + live('hip'));
   b[NB.chest] = twist(boneAt(V.add(p3(s.hip), V.mul(up, D.waist)), tall, side), gap + live('chest'));
   // the head stays on the opponent, and turns a little toward the viewer
   const th = (turn3.get(f) ?? wantedTurn(f)) + sweep(f), look = Math.sin(cam3.yaw) * Math.sin(th) + Math.cos(cam3.yaw) * Math.cos(th), nod = (lying ? s.ha : s.ha * 0.55 - 0.1) + live('nod');
@@ -2637,10 +2695,11 @@ function bones3D(f, alpha) {
     b[NB['arm' + q]] = boneAt(sh, V.sub(sh, e), side); b[NB['fore' + q]] = boneAt(e, V.sub(e, h), side); b[NB['hand' + q]] = boneAt(h, V.sub(e, h), side);
     const tight = !both || q === 'R' ? 1 : Math.max(grip, f.state === 'attack' || f.state === 'hit' || f.state === 'dash' ? 0.8 : 0.3); curl(b, q, z, D, tight * (gear.fist ? 1.75 : 1.5), tight * (gear.fist ? 2.15 : 1.6));
   }
+  const mid = p3(s.hip), turned = twist([FX, UP, RT, [0, 0, 0]], gap * 0.62 * air), out = air > 0.001 ? inBone(turned, RT) : side, go = v => air > 0.001 ? V.add(mid, inBone(turned, V.sub(v, mid))) : v;
   for (const [q, z, hj, kn, an_, fa] of [['L', -1, s.hj1, s.kn1, s.an1, s.fa1], ['R', 1, s.hj2, s.kn2, s.an2, s.fa2]]) {
-    const w = D.footZ + step * 6, top = inBone(b[NB.hip], [0, 0, z * D.legZ]), [e, a] = limb3(top, p3(an_, z * w), D.thigh, D.shin, p3(kn, z * (w + (z > 0 ? D.knee[0] : D.knee[1]))));
-    b[NB['thigh' + q]] = boneAt(top, V.sub(top, e), side); b[NB['shin' + q]] = boneAt(e, V.sub(e, a), side);
-    const toe = [Math.cos(fa), -Math.sin(fa), 0]; b[NB['foot' + q]] = [toe, V.cross(side, toe), side, a];
+    const w = D.footZ + step * 6, top = inBone(b[NB.hip], [0, 0, z * D.legZ]), [e, a] = limb3(top, go(p3(an_, z * w)), D.thigh, D.shin, go(p3(kn, z * (w + (z > 0 ? D.knee[0] : D.knee[1])))));
+    b[NB['thigh' + q]] = boneAt(top, V.sub(top, e), out); b[NB['shin' + q]] = boneAt(e, V.sub(e, a), out);
+    const flat = [Math.cos(fa), -Math.sin(fa), 0], toe = air > 0.001 ? inBone(turned, flat) : flat; b[NB['foot' + q]] = [toe, V.cross(out, toe), out, a];
   }
   const held = (hand, a, z) => { const dir = [Math.cos(a), Math.sin(a), 0]; return [dir, V.cross(side, dir), side, inBone(b[hand], [0, D.grip || -6.4, z])]; };
   if (gear.R) b[NB.sword] = held(NB.handR, s.wa, -1.6);     // grip in the closed fist
