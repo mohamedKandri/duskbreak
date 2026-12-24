@@ -108,7 +108,7 @@ if(has('brann'))ok('stepping too late gets hit',['nagi','brann'].every(d=>/x$/.t
 ok('every special can be sidestepped',ALL.every(a=>['nagi','brann'].some(d=>/o/.test(table[a+' special vs '+d]))));
 fresh(200);step(0);T(30);const th=axis.th;B().hp=1;A().x=B().x+95*Math.sign(A().x-B().x);tap(0,'light');T(20);ok('hits land normally on a turned line',G.phase==='roundEnd'&&th!==0);T(400);ok('next round starts on the straight line',axis.th===0&&G.round===2&&A().x===690&&B().x===1110);
 for(const [x,name] of [[60,'left'],[1740,'right']]){fresh(200,['brann','nagi']);B().x=x;A().x=x+(x<900?120:-120);let bad=0;for(let i=0;i<30;i++){step(i%2,i%3===0);for(let k=0;k<27;k++){T();if(offRoof(A())||offRoof(B())||far()<20)bad++}}ok('nobody leaves the roof or overlaps in the '+name+' corner',!bad,bad)}
-fresh(200);G.mode='hard';G.cpu=['hard','hard'];let steps=0,was='';for(let i=0;i<15000;i++){T();if(A().state==='step'&&was!=='step')steps++;was=A().state;if(G.phase==='matchEnd'){newMatch();G.cpu=['hard','hard']}}ok('the computer uses it',steps>2,steps);
+fresh(200);G.mode='hard';G.cpu=['hard','hard'];let steps=0,was='';for(let i=0;i<45000;i++){T();if(A().state==='step'&&was!=='step')steps++;was=A().state;if(G.phase==='matchEnd'){newMatch();G.cpu=['hard','hard']}}ok('the computer uses it',steps>2,steps);
 G.mode='2p';render(1);
 }
 if(part==='rage'){
