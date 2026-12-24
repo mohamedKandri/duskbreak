@@ -48,9 +48,10 @@ for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
 for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
   fresh(110,[id,'brann']);tap(0,'up');T(20);A().vx=0;const hp=B().hp;tap(0,mv);T(30);ok(`${id} air ${mv} connects`,B().hp<hp,hp-B().hp);
 }
+for(const id of ['nagi','brann']){const a=CONFIG.fighters[id].attacks,free=m=>m.active-1+m.recovery+a.light.startup+1;ok(id+': no ground attack can be repeated forever',['light','light2','light3','heavy'].every(k=>a[k].knock.y>0||a[k].stun<free(a[k])))}
 fresh(420);tap(0,'heavy');T(60);ok('far attack misses',B().hp===B().cfg.health);
 fresh(95);A().x=950;B().x=850;tap(0,'light');T(30);ok('attacks work facing left',B().hp<B().cfg.health&&B().x<850);
-fresh(95,['nagi','nagi']);tap(0,'light');tap(1,'light');T(6);ok('same-frame hits trade',[A(),B()].every(f=>f.hp===f.cfg.health-42));
+fresh(95,['nagi','nagi']);tap(0,'light');tap(1,'light');T(6);ok('same-frame hits trade',[A(),B()].every(f=>f.hp===f.cfg.health-CONFIG.fighters.nagi.attacks.light.damage));
 for(const [wait,want] of [[11,true],[6,false]]){fresh(420);tap(0,'light');T(wait);tap(0,'light');T(8);ok(want?'press late in recovery is buffered':'press too early is dropped',(A().state==='attack'&&A().t<8)===want&&(want||A().state==='attack'),A().state+' '+A().t)}
 fresh(95,['brann','nagi']);tap(0,'heavy');T(60);ok('brann heavy launches',B().state==='hit'||B().state==='down');const hp0=B().hp;let g=0;while(B().state!=='idle'&&g++<300){tap(0,'light');T()}ok('no damage while down',B().hp===hp0&&B().state==='idle',{hp:B().hp,hp0});
 fresh(95);for(let r=1;r<=2;r++){A().x=850;B().x=945;B().hp=1;tap(0,'light');let i=0;while(G.phase==='fight'&&i++<60)T();ok(`round ${r} K.O. counted`,G.message==='K.O.'&&G.wins[0]===r);T(120);ok(' winner poses, loser stays down',A().state==='win'&&B().state==='down');T(60+CONFIG.match.introFrames)}
@@ -76,7 +77,7 @@ for(const id of ['nagi','brann']){
   fresh(95,[id,other(id)]);T(5);pads[1].press('down');T(3);B().hp=1;tap(0,'heavy');T(40);ok(id+' chip cannot K.O.',B().hp===1&&G.phase==='fight');
   fresh(95,[id,other(id)]);tap(0,'special');T(3);ok(id+' special needs full energy',A().state!=='attack'&&!G.cutins.length);
   for(const block of [0,1]){fresh(110,[id,other(id)]);if(block)pads[1].press('down');A().energy=100;tap(0,'special');T(2);const t0=G.timer,x0=B().x;const froze=G.cutins.length===1;T(40);const still=G.timer===t0&&B().x===x0&&G.cutins.length===1;T(180);
-    ok(`${id} special ${block?'blocked':'hits'}, cut-in freezes fight`,froze&&still&&A().energy<30&&!G.cutins.length&&(block?B().hp>B().cfg.health*.85:B().cfg.health-B().hp>=280),{dmg:B().cfg.health-B().hp,energyLeft:Math.round(A().energy)});}
+    ok(`${id} special ${block?'blocked':'hits'}, cut-in freezes fight`,froze&&still&&A().energy<30&&!G.cutins.length&&(block?B().hp>B().cfg.health*.85:B().cfg.health-B().hp===(s=>s.every?s.damage*(s.active/s.every-1)+s.last.damage:s.damage)(A().cfg.attacks.special)),{dmg:B().cfg.health-B().hp,energyLeft:Math.round(A().energy)});}
   fresh(95,[id,other(id)]);A().energy=100;tap(0,'light');let n=0;while(!A().connected&&n++<40)T();tap(0,'special');T(200);ok(id+' light cancels into special',B().cfg.health-B().hp>200,B().cfg.health-B().hp);
 }
 fresh(95);const e0=A().energy;tap(0,'heavy');T(30);ok('energy rises for both on a hit',A().energy>e0&&B().energy>0&&A().energy>B().energy,[A().energy,B().energy]);

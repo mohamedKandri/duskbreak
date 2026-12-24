@@ -66,17 +66,17 @@ const CONFIG = {
       step: { distance: 112, move: 12, frames: 19, cancelFrom: 11 },
       push: { w: 52, h: 150 }, hurt: { w: 62, h: 164 },
       attacks: {
-        light:    { startup: 4,  active: 3, recovery: 9,  damage: 42,  stun: 15, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 2.5, box: { x: 18, y: 82,  w: 104, h: 38 },  next: { light: 'light2', heavy: 'launcher' } },
-        light2:   { startup: 5,  active: 3, recovery: 11, damage: 46,  stun: 17, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 4,   box: { x: 16, y: 60,  w: 112, h: 44 },  next: { light: 'light3', heavy: 'launcher' } },
-        light3:   { startup: 8,  active: 4, recovery: 20, damage: 80,  stun: 24, hitstop: 9,  chip: 0.1, knock: { x: 11, y: 8 },    lunge: 6,   box: { x: 14, y: 50,  w: 138, h: 90 } },
-        launcher: { startup: 7,  active: 4, recovery: 22, damage: 62,  stun: 30, hitstop: 8,  chip: 0.1, knock: { x: 2.5, y: 17.5 }, lunge: 4,  box: { x: 10, y: 40,  w: 104, h: 150 }, next: { up: 'jump' } },
-        heavy:    { startup: 10, active: 4, recovery: 18, damage: 92,  stun: 24, hitstop: 9,  chip: 0.2, knock: { x: 12, y: 0 },    lunge: 4.5, wide: 95, box: { x: 14, y: 40,  w: 142, h: 92 } },
-        airLight: { startup: 4,  active: 5, recovery: 9,  damage: 38,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 44, w: 104, h: 62 },  next: { light: 'airLight2', heavy: 'airHeavy' } },
-        airLight2:{ startup: 5,  active: 5, recovery: 11, damage: 42,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 50, w: 108, h: 70 },  next: { heavy: 'airHeavy' } },
-        airHeavy: { startup: 8,  active: 5, recovery: 15, damage: 80,  stun: 22, hitstop: 9,  chip: 0.2, knock: { x: 9,  y: 0 },    airKnock: { x: 7, y: -14 },  lunge: 0, box: { x: 0, y: 6,  w: 118, h: 104 } },
+        light:    { startup: 4,  active: 3, recovery: 9,  damage: 54,  stun: 15, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 2.5, box: { x: 18, y: 82,  w: 104, h: 38 },  next: { light: 'light2', heavy: 'launcher' } },
+        light2:   { startup: 5,  active: 3, recovery: 11, damage: 54,  stun: 17, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    lunge: 4,   box: { x: 16, y: 60,  w: 112, h: 44 },  next: { light: 'light3', heavy: 'launcher' } },
+        light3:   { startup: 8,  active: 4, recovery: 20, damage: 64,  stun: 24, hitstop: 9,  chip: 0.1, knock: { x: 11, y: 8 },    lunge: 6,   box: { x: 14, y: 50,  w: 138, h: 90 } },
+        launcher: { startup: 7,  active: 4, recovery: 22, damage: 46,  stun: 30, hitstop: 8,  chip: 0.1, knock: { x: 2.5, y: 17.5 }, lunge: 4,  box: { x: 10, y: 40,  w: 104, h: 150 }, next: { up: 'jump' } },
+        heavy:    { startup: 10, active: 4, recovery: 24, damage: 90,  stun: 24, hitstop: 9,  chip: 0.2, knock: { x: 12, y: 0 },    lunge: 4.5, wide: 95, box: { x: 14, y: 40,  w: 142, h: 92 } },
+        airLight: { startup: 4,  active: 5, recovery: 9,  damage: 28,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 44, w: 104, h: 62 },  next: { light: 'airLight2', heavy: 'airHeavy' } },
+        airLight2:{ startup: 5,  active: 5, recovery: 11, damage: 31,  stun: 16, hitstop: 5,  chip: 0.1, knock: { x: 5,  y: 0 },    airKnock: { x: 3.5, y: 7 },  lunge: 0, box: { x: 6, y: 50, w: 108, h: 70 },  next: { heavy: 'airHeavy' } },
+        airHeavy: { startup: 8,  active: 5, recovery: 15, damage: 60,  stun: 22, hitstop: 9,  chip: 0.2, knock: { x: 9,  y: 0 },    airKnock: { x: 7, y: -14 },  lunge: 0, box: { x: 0, y: 6,  w: 118, h: 104 } },
         // rush: a hit every `every` frames, the last one uses `last`
-        special:  { title: 'GALE THREAD', startup: 6, active: 36, recovery: 24, damage: 30, stun: 22, hitstop: 3, chip: 0.25, knock: { x: 14, y: 0 }, airKnock: { x: 14, y: 4 }, lunge: 13, drive: true,
-                    every: 6, last: { damage: 130, hitstop: 14, knock: { x: 13, y: 13 }, airKnock: { x: 13, y: 12 } }, box: { x: 6, y: 20, w: 150, h: 135 } },
+        special:  { title: 'GALE THREAD', startup: 6, active: 36, recovery: 24, damage: 22, stun: 22, hitstop: 3, chip: 0.25, knock: { x: 14, y: 0 }, airKnock: { x: 14, y: 4 }, lunge: 13, drive: true,
+                    every: 6, last: { damage: 92, hitstop: 14, knock: { x: 13, y: 13 }, airKnock: { x: 13, y: 12 } }, box: { x: 6, y: 20, w: 150, h: 135 } },
       },
     },
     brann: {
@@ -87,14 +87,14 @@ const CONFIG = {
       step: { distance: 104, move: 14, frames: 24, cancelFrom: 15 },
       push: { w: 84, h: 178 }, hurt: { w: 98, h: 192 },
       attacks: {
-        light:    { startup: 6,  active: 4, recovery: 13, damage: 66,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 2, wide: 66, box: { x: 28, y: 104, w: 96,  h: 46 },  next: { light: 'light2', heavy: 'launcher' } },
+        light:    { startup: 5,  active: 4, recovery: 17, damage: 54,  stun: 18, hitstop: 7,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 2, wide: 66, box: { x: 28, y: 104, w: 84,  h: 46 },  next: { light: 'light2', heavy: 'launcher' } },
         light2:   { startup: 9,  active: 4, recovery: 15, damage: 72,  stun: 22, hitstop: 8,  chip: 0.1, knock: { x: 7,  y: 0 },    lunge: 5,   box: { x: 26, y: 80,  w: 106, h: 56 },  next: { light: 'light3', heavy: 'launcher' } },
-        light3:   { startup: 13, active: 5, recovery: 24, damage: 120, stun: 28, hitstop: 11, chip: 0.1, knock: { x: 14, y: 9 },    lunge: 7,   box: { x: 20, y: 60,  w: 126, h: 90 } },
-        launcher: { startup: 11, active: 5, recovery: 26, damage: 92,  stun: 30, hitstop: 11, chip: 0.1, knock: { x: 2.5, y: 17 },  lunge: 5,   box: { x: 14, y: 50,  w: 108, h: 160 }, next: { up: 'jump' } },
-        heavy:    { startup: 19, active: 5, recovery: 26, damage: 168, stun: 30, hitstop: 13, chip: 0.2, knock: { x: 13, y: 11 },   lunge: 4,   box: { x: 22, y: 48,  w: 128, h: 100 } },
-        airLight: { startup: 7,  active: 5, recovery: 12, damage: 60,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 6,  y: 0 },    airKnock: { x: 3.5, y: 8 },  lunge: 0, box: { x: 12, y: 40, w: 92, h: 76 },   next: { light: 'airLight2', heavy: 'airHeavy' } },
-        airLight2:{ startup: 8,  active: 5, recovery: 14, damage: 64,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 6,  y: 0 },    airKnock: { x: 3.5, y: 9 },  lunge: 0, box: { x: 10, y: 44, w: 98, h: 84 },   next: { heavy: 'airHeavy' } },
-        airHeavy: { startup: 14, active: 6, recovery: 20, damage: 135, stun: 28, hitstop: 12, chip: 0.2, knock: { x: 10, y: 8 },    airKnock: { x: 8, y: -16 },  lunge: 0, box: { x: 0, y: -10, w: 116, h: 130 } },
+        light3:   { startup: 13, active: 5, recovery: 24, damage: 130, stun: 28, hitstop: 11, chip: 0.1, knock: { x: 14, y: 9 },    lunge: 7,   box: { x: 20, y: 60,  w: 126, h: 90 } },
+        launcher: { startup: 11, active: 5, recovery: 26, damage: 96,  stun: 30, hitstop: 11, chip: 0.1, knock: { x: 2.5, y: 17 },  lunge: 5,   box: { x: 14, y: 50,  w: 108, h: 160 }, next: { up: 'jump' } },
+        heavy:    { startup: 16, active: 5, recovery: 26, damage: 134, stun: 30, hitstop: 13, chip: 0.2, knock: { x: 13, y: 11 },   lunge: 4,   box: { x: 22, y: 48,  w: 128, h: 100 } },
+        airLight: { startup: 7,  active: 5, recovery: 12, damage: 62,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 6,  y: 0 },    airKnock: { x: 3.5, y: 8 },  lunge: 0, box: { x: 12, y: 40, w: 92, h: 76 },   next: { light: 'airLight2', heavy: 'airHeavy' } },
+        airLight2:{ startup: 8,  active: 5, recovery: 14, damage: 67,  stun: 20, hitstop: 7,  chip: 0.1, knock: { x: 6,  y: 0 },    airKnock: { x: 3.5, y: 9 },  lunge: 0, box: { x: 10, y: 44, w: 98, h: 84 },   next: { heavy: 'airHeavy' } },
+        airHeavy: { startup: 14, active: 6, recovery: 20, damage: 140, stun: 28, hitstop: 12, chip: 0.2, knock: { x: 10, y: 8 },    airKnock: { x: 8, y: -16 },  lunge: 0, box: { x: 0, y: -10, w: 116, h: 130 } },
         // wave: the box moves forward `travel` pixels per frame
         special:  { title: 'EMBER QUAKE', startup: 16, active: 34, recovery: 30, damage: 300, stun: 40, hitstop: 17, chip: 0.25, knock: { x: 9, y: 16 }, lunge: 0, wide: 44,
                     travel: 13, box: { x: 30, y: 0, w: 120, h: 190 } },
@@ -1609,7 +1609,7 @@ function drawSelect() {
       const how = phones[i] ? 'STICK: CHANGE     OK: READY' : i || alone ? `${label('ArrowLeft')} ${label('ArrowRight')}: CHANGE     ${label(alone ? 'Enter' : 'KeyK')}: READY` : `${label('KeyA')} ${label('KeyD')}: CHANGE     ${label('KeyF')}: READY`;
       if (done) text('READY!', x, 96, 46, '#ffcb3f', al, 10); else text(how, x, 88, 21, '#fff', al, 6);
     } text(f.cfg.name, x, 612, 76, '#fff', al, 16);
-    const A = f.cfg.attacks, stats = [['SPEED', (f.cfg.runSpeed - 3) / 5], ['POWER', A.heavy.damage / 180], ['HEALTH', f.cfg.health / 1500]];
+    const A = f.cfg.attacks, stats = [['SPEED', (f.cfg.runSpeed - 3) / 5], ['POWER', A.heavy.damage / 150], ['HEALTH', f.cfg.health / 1500]];
     stats.forEach(([n, v], s) => { const y = 664 + s * 19, bx = i ? 1236 - 90 - 190 : 134; text(n, i ? 1236 : 44, y, 18, '#fff', al, 4); ctx.fillStyle = INK; ctx.fillRect(bx, y - 7, 190, 12); ctx.fillStyle = L.main; const q = 186 * clamp(v, 0.05, 1); ctx.fillRect(i ? bx + 188 - q : bx + 2, y - 5, q, 8); });
   });
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(690, 0); ctx.lineTo(702, 0); ctx.lineTo(582, 720); ctx.lineTo(570, 720); ctx.fill();
