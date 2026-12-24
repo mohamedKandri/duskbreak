@@ -4,8 +4,9 @@
 // GAME=3d.html node test.js rage   the transformation, 3D version only
 // node test.js menu         every menu, driven by key presses
 // GAME=3d.html node test.js phones   what two phones can do in the menus and in a fight, both versions
-// node test.js walls nagi   thousands of random wall combos (nagi or brann)
-// node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each
+// node test.js walls nagi   thousands of random wall combos, for one fighter
+// WHO=corvin,anvil node test.js rules   only these fighters, for the parts that go through all of them
+// node test.js fuzz 0..3 [frames]   random button mashing, one fighter pairing each; also: fuzz corvin,nagi
 // node test.js cpu nagi brann hard hard 60   CPU against CPU, 60 matches
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const src=fs.readFileSync(path.join(__dirname,process.env.GAME||'index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
@@ -26,11 +27,11 @@ const fresh=(gap,picks=['nagi','brann'])=>{G.picks=[...picks];pads.forEach(p=>p.
 const tap=(p,a)=>{pads[p].press(a);pads[p].release(a)};
 const axis=/const axis = /.test(src)?vm.runInContext('axis',env):null,ground=axis&&env.ground;
 const offRoof=f=>{if(!axis)return f.x<50||f.x>1750;const[X,Z]=ground(f.x),S=CONFIG.stage;return X<49||X>1751||Z<S.back-1||Z>S.front+1};
-const other=id=>id==='nagi'?'brann':'nagi';
+const other=id=>id==='nagi'?'brann':'nagi',ALL=process.env.WHO?process.env.WHO.split(','):Object.keys(CONFIG.fighters);
 let fails=0;const ok=(name,c,info='')=>{if(!c)fails++;console.log((c?'PASS ':'FAIL ')+name+(info!==''?'  '+JSON.stringify(info):''))};
 
 if(part==='rules'){
-for(const id of ['nagi','brann']){
+for(const id of ALL){
   const p=[id,'brann'],c=CONFIG.fighters[id];
   fresh(0,p);let x=A().x;pads[0].press('right');T(20);pads[0].release('right');ok(id+' runs',Math.abs(A().x-x-20*c.runSpeed)<1,A().x-x);
   fresh(0,p);pads[0].press('left');T(250);ok(id+' stops at wall',A().x===50);
@@ -40,15 +41,15 @@ for(const id of ['nagi','brann']){
   fresh(0,p);x=A().x;pads[0].press('left');tap(0,'dash');T(8);ok(id+' dashes in held direction',A().x<x&&A().state==='dash',Math.round(A().x-x));
   fresh(0,p);tap(0,'up');T(12);tap(0,'dash');T(2);ok(id+' air dash matches config',(A().state==='dash')===!!c.airDashes);
 }
-for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
+for(const id of ALL)for(const mv of ['light','heavy']){
   fresh(95,[id,id==='nagi'?'brann':'nagi']);const m=CONFIG.fighters[id].attacks[mv],hp=B().hp;tap(0,mv);
   let hit=0,hits=0,ph=hp,fa=0,fb=0;for(let n=1;n<260&&!(fa&&fb);n++){T();if(B().hp<ph){hits++;ph=B().hp;hit=hit||n}if(hit){if(!fa&&A().state!=='attack')fa=n;if(!fb&&B().state==='idle')fb=n}}
   ok(`${id} ${mv}: one hit, right damage, right frame`,hits===1&&hp-ph===m.damage&&hit===m.startup+1,{frame:hit,dmg:hp-ph,advantage:fb-fa});
 }
-for(const id of ['nagi','brann'])for(const mv of ['light','heavy']){
+for(const id of ALL)for(const mv of ['light','heavy']){
   fresh(110,[id,'brann']);tap(0,'up');T(20);A().vx=0;const hp=B().hp;tap(0,mv);T(30);ok(`${id} air ${mv} connects`,B().hp<hp,hp-B().hp);
 }
-for(const id of ['nagi','brann']){const a=CONFIG.fighters[id].attacks,free=m=>m.active-1+m.recovery+a.light.startup+1;ok(id+': no ground attack can be repeated forever',['light','light2','light3','heavy'].every(k=>a[k].knock.y>0||a[k].stun<free(a[k])))}
+for(const id of ALL){const a=CONFIG.fighters[id].attacks,free=m=>m.active-1+m.recovery+a.light.startup+1;ok(id+': no ground attack can be repeated forever',['light','light2','light3','heavy'].every(k=>a[k].knock.y>0||a[k].stun<free(a[k])))}
 fresh(420);tap(0,'heavy');T(60);ok('far attack misses',B().hp===B().cfg.health);
 fresh(95);A().x=950;B().x=850;tap(0,'light');T(30);ok('attacks work facing left',B().hp<B().cfg.health&&B().x<850);
 fresh(95,['nagi','nagi']);tap(0,'light');tap(1,'light');T(6);ok('same-frame hits trade',[A(),B()].every(f=>f.hp===f.cfg.health-CONFIG.fighters.nagi.attacks.light.damage));
@@ -68,11 +69,11 @@ function string(id,seq,def=other(id),gap=95,hold){fresh(gap,[id,def]);if(hold)pa
     if(i<seq.length&&ready){f._u=last;tap(0,seq[i++])}
     T();max=Math.max(max,B().comboHits);if(i>=seq.length&&B().grounded&&B().state!=='hit'&&B().state!=='down'&&f.state!=='attack')break}
   return{names,max,dmg:B().cfg.health-B().hp}}
-for(const id of ['nagi','brann'])for(const def of ['nagi','brann']){
+for(const id of ALL)for(const def of ['nagi','brann']){
   let c=string(id,['light','light','light'],def);ok(`${id} 3-hit combo on ${def}`,c.max===3&&c.names.join()==='light,light2,light3',c);
   c=string(id,['light','light','heavy','up','light','light','heavy'],def);ok(`${id} launcher + air combo on ${def}`,c.max===6,c);
 }
-for(const id of ['nagi','brann']){
+for(const id of ALL){
   let c=string(id,['light','light','light'],other(id),95,true);ok(id+' combo is blocked, chip only',c.max===0&&c.dmg>0&&c.dmg<40,c.dmg);
   fresh(95,[id,other(id)]);T(5);pads[1].press('down');T(3);B().hp=1;tap(0,'heavy');T(40);ok(id+' chip cannot K.O.',B().hp===1&&G.phase==='fight');
   fresh(95,[id,other(id)]);tap(0,'special');T(3);ok(id+' special needs full energy',A().state!=='attack'&&!G.cutins.length);
@@ -90,7 +91,7 @@ G.mode='2p';render(1);
 }
 if(part==='step'){
 const far=()=>Math.abs(A().x-B().x),spot=f=>ground(f.x).map(v=>Math.round(v)),step=(p,down)=>{if(down)pads[p].press('down');tap(p,'dash');T();if(down)pads[p].release('down')};
-for(const id of ['nagi','brann']){const q=CONFIG.fighters[id].step;
+for(const id of ALL){const q=CONFIG.fighters[id].step;
   for(const down of [0,1]){fresh(200,[id,'brann']);const w=spot(B()),g=far();if(down){pads[0].press('down');T(3)}step(0,down);const seen=A().state;T(q.frames+2);
     ok(`${id} steps ${down?'toward':'away from'} the viewer, distance kept, opponent stays`,seen==='step'&&A().state==='idle'&&Math.abs(far()-g)<1&&spot(B()).join()===w.join()&&(spot(A())[1]>w[1])===!!down,{A:spot(A()),B:spot(B())})}
   fresh(200,[id,'brann']);pads[0].press('right');step(0);ok(id+' still dashes with a direction held',A().state==='dash'&&axis.th===0);
@@ -98,13 +99,13 @@ for(const id of ['nagi','brann']){const q=CONFIG.fighters[id].step;
   fresh(300,[id,'brann']);for(let i=0;i<14;i++){step(0);T(q.frames+3)}ok(id+' can walk all the way round',Math.abs(axis.th)>2&&!offRoof(A())&&!offRoof(B()),+axis.th.toFixed(1));
 }
 // which attacks miss a sidestep that starts n frames after them, standing close?
-const table={};for(const att of ['nagi','brann'])for(const mv of ['light','heavy','special'])for(const def of ['nagi','brann']){let miss='';for(let n=0;n<=(mv==='special'?20:CONFIG.fighters[att].attacks[mv].startup);n+=2){fresh(mv==='special'?300:120,[att,def]);const hp=B().hp;A().energy=100;if(n===0&&mv!=='special')tap(1,'dash');tap(0,mv);
+const table={};for(const att of ALL)for(const mv of ['light','heavy','special'])for(const def of ['nagi','brann']){let miss='';for(let n=0;n<=(mv==='special'?20:CONFIG.fighters[att].attacks[mv].startup);n+=2){fresh(mv==='special'?300:120,[att,def]);const hp=B().hp;A().energy=100;if(n===0&&mv!=='special')tap(1,'dash');tap(0,mv);
     if(mv==='special'){while(G.cutins.length||A().state!=='attack')T();T(n);tap(1,'dash')}else if(n){T(n);tap(1,'dash')}T(150);miss+=B().hp===hp?'o':'x'}table[`${att} ${mv} vs ${def}`]=miss}
 console.log(table);
-ok('a sidestep in time beats the heavy of Brann',['nagi','brann'].every(d=>/^ooo/.test(table['brann heavy vs '+d])));
-ok('the wide slash of Nagi catches a sidestep',['nagi','brann'].every(d=>!/o/.test(table['nagi heavy vs '+d])));
-ok('stepping too late gets hit',['nagi','brann'].every(d=>/x$/.test(table['brann heavy vs '+d])));
-ok('both specials can be sidestepped',['nagi','brann'].every(a=>['nagi','brann'].some(d=>/o/.test(table[a+' special vs '+d]))));
+const has=id=>ALL.includes(id);if(has('brann'))ok('a sidestep in time beats the heavy of Brann',['nagi','brann'].every(d=>/^ooo/.test(table['brann heavy vs '+d])));
+if(has('nagi'))ok('the wide slash of Nagi catches a sidestep',['nagi','brann'].every(d=>!/o/.test(table['nagi heavy vs '+d])));
+if(has('brann'))ok('stepping too late gets hit',['nagi','brann'].every(d=>/x$/.test(table['brann heavy vs '+d])));
+ok('every special can be sidestepped',ALL.every(a=>['nagi','brann'].some(d=>/o/.test(table[a+' special vs '+d]))));
 fresh(200);step(0);T(30);const th=axis.th;B().hp=1;A().x=B().x+95*Math.sign(A().x-B().x);tap(0,'light');T(20);ok('hits land normally on a turned line',G.phase==='roundEnd'&&th!==0);T(400);ok('next round starts on the straight line',axis.th===0&&G.round===2&&A().x===690&&B().x===1110);
 for(const [x,name] of [[60,'left'],[1740,'right']]){fresh(200,['brann','nagi']);B().x=x;A().x=x+(x<900?120:-120);let bad=0;for(let i=0;i<30;i++){step(i%2,i%3===0);for(let k=0;k<27;k++){T();if(offRoof(A())||offRoof(B())||far()<20)bad++}}ok('nobody leaves the roof or overlaps in the '+name+' corner',!bad,bad)}
 fresh(200);G.mode='hard';G.cpu=['hard','hard'];let steps=0,was='';for(let i=0;i<15000;i++){T();if(A().state==='step'&&was!=='step')steps++;was=A().state;if(G.phase==='matchEnd'){newMatch();G.cpu=['hard','hard']}}ok('the computer uses it',steps>2,steps);
@@ -112,7 +113,7 @@ G.mode='2p';render(1);
 }
 if(part==='rage'){
 const R=CONFIG.rage,go=(i,n=R.sceneFrames+3)=>{G.fighters[i].rage=R.max;tap(i,'rage');T(n)},blow=(form,guard)=>{fresh(95,[id,other(id)]);if(form)A().form=R.frames;if(guard)B().form=R.frames;const hp=B().hp;tap(0,'heavy');T(60);return hp-B().hp};var id;
-for(id of ['nagi','brann']){
+for(id of ALL){
   fresh(200,[id,other(id)]);A().rage=R.max-1;tap(0,'rage');T(3);ok(id+' cannot transform with a part-filled gauge',!G.scenes.length&&A().state!=='transform');
   fresh(200,[id,other(id)]);A().rage=R.max;const t0=G.timer,hp=A().hp;pads[1].press('light');tap(0,'rage');T(2);const t1=G.timer,x=A().x;ok(id+' transforms with a full one',G.scenes.length===1&&A().state==='transform');T(R.burstAt-10);const early=A().form;T(20);const mid=A().form;ok(' the clock stops, the form comes with the burst',G.timer===t1&&t0-t1<=1&&!early&&mid>0&&A().rage===0);T(R.sceneFrames);pads[1].release('light');ok(' then the fight goes on, unhurt',!G.scenes.length&&A().state==='idle'&&A().hp===hp&&A().x===x&&G.timer<t1,A().state);
   const n=blow(0),s=blow(1),g=blow(0,1);ok(' hits harder and takes less',Math.abs(s/n-R.damage)<.02&&Math.abs(g/n-R.guard)<.02,{normal:n,transformed:s,against:g});
@@ -181,7 +182,7 @@ for(const id of [arg[0]||'nagi']){let worst=0,hits=0;for(let k=0;k<3000;k++){fre
 }
 if(part==='fuzz'){
 let bad=0,ov=0,st={};const frames=+arg[1]||100000;const acts=['left','right','up','down','light','heavy','dash','special'];if(CONFIG.rage)acts.push('rage');
-const p=[['nagi','brann'],['brann','nagi'],['nagi','nagi'],['brann','brann']][+arg[0]||0];fresh(0,p);for(let i=0;i<frames;i++){
+const p=/,/.test(arg[0])?arg[0].split(','):[['nagi','brann'],['brann','nagi'],['nagi','nagi'],['brann','brann']][+arg[0]||0];fresh(0,p);for(let i=0;i<frames;i++){
   for(const q of pads){const a=acts[Math.random()*acts.length|0];Math.random()<.5?q.press(a):q.release(a)}
   if(G.phase==='matchEnd')newMatch();T();stepFx();if(i%200===0)render(.5);
   for(const f of G.fighters){st[f.state==='attack'?f.moveName:f.state]=1;if(!isFinite(f.x+f.y+f.vx+f.vy+f.hp+f.energy)||offRoof(f)||f.y>0||f.hp<0||f.energy<0||f.energy>100||(CONFIG.rage&&!(f.rage>=0&&f.rage<=CONFIG.rage.max&&f.form>=0&&f.form<=CONFIG.rage.frames&&G.scenes.length<3))||(f.t>400&&!['idle','win','down','run','block'].includes(f.state)))bad++}}
